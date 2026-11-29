@@ -30,9 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -199,25 +200,24 @@ fun FinBottomBar(
     }
 }
 
-/**
- * Плавающая панель действия (DESIGN.md 5.12): только на "Главный", над нижней навигацией.
- * Фон paper, отступы 24 по бокам и 12 сверху и снизу, тень вверх.
- * Контенту под ней нужен нижний отступ FinDimens.floatingPanelContentInset (96 dp).
- * Тень здесь — приближение стандартной Compose-тенью (в Figma: 0/-4, blur 14, navy 16%).
- */
 @Composable
 fun FinFloatingActionPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = FinTheme.colors
-    val shadowColor = c.navy.copy(alpha = 0.16f)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(12.dp, RectangleShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-            .background(c.paper)
-            .padding(horizontal = FinDimens.screenPadding, vertical = 12.dp),
+            .padding(horizontal = FinDimens.screenPadding, vertical = 12.dp)
+            .dropShadow(
+                shape = FinTheme.shapes.r12,
+                shadow = Shadow(
+                    radius = 6.dp,
+                    color = c.navy.copy(alpha = 0.35f),
+                    offset = DpOffset(0.dp, 4.dp),
+                ),
+            ),
         content = content,
     )
 }

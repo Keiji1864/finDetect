@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,39 +118,6 @@ internal fun AchievementGrid(badges: List<AchievementProgress>, goal: Achievemen
 }
 
 @Composable
-internal fun StreakAchievementsPreview(state: AchievementsUiState, onOpen: () -> Unit, onRetry: () -> Unit) {
-    val progress = state.progress
-    val type = FinTheme.typography
-    val colors = FinTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (progress == null) stringResource(R.string.achievements_title)
-                else stringResource(R.string.achievements_home_title, progress.earnedCount, progress.totalCount),
-                modifier = Modifier.weight(1f),
-                style = type.sectionTitle,
-                color = colors.navy,
-            )
-            TextButton(onClick = onOpen) { Text(stringResource(R.string.achievements_view_all)) }
-        }
-        when {
-            state.error -> AchievementsReadError(onRetry)
-            state.loading || progress == null -> Text(
-                stringResource(R.string.finance_loading),
-                style = type.caption,
-                color = colors.muted,
-            )
-            else -> {
-                val goal = progress.nextStreakGoal()
-                val recent = progress.achievements.filter { it.earned != null }.sortedByDescending { it.earned?.earnedAt }.take(2)
-                val badges = (recent + listOfNotNull(goal) + progress.achievements).distinctBy { it.code }.take(4)
-                AchievementGrid(badges, goal?.code)
-            }
-        }
-    }
-}
-
-@Composable
 private fun AchievementDetails(achievement: AchievementProgress, showGoal: Boolean, detailed: Boolean) {
     val earned = achievement.earned
     val colors = FinTheme.colors
@@ -166,8 +132,8 @@ private fun AchievementDetails(achievement: AchievementProgress, showGoal: Boole
         if (detailed) {
             val date = earned.earnedOn.formatDate(LocalConfiguration.current.locales[0])
             Text(stringResource(R.string.achievement_earned_on, date), style = type.captionMedium, color = colors.navy)
+            AchievementStamp()
         }
-        AchievementStamp()
     } else if (showGoal) {
         val current = achievement.current
         val target = achievement.target
@@ -241,7 +207,7 @@ private fun AchievementCardsPreview() {
     FinDetectTheme {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AchievementsPreviewCard(AchievementsUiState(progress, loading = false), {}, {})
-            StreakAchievementsPreview(AchievementsUiState(progress, loading = false), {}, {})
+            AchievementGrid(progress.achievements.take(2), progress.nextStreakGoal()?.code)
         }
     }
 }

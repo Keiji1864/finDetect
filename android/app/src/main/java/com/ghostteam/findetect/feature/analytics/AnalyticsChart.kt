@@ -51,7 +51,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinCard
-import com.ghostteam.findetect.core.designsystem.theme.CategoryChartColor
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.designsystem.theme.categoryChartColors
@@ -64,7 +63,7 @@ import com.ghostteam.findetect.domain.model.AnalyticsBucket
 import com.ghostteam.findetect.domain.model.AnalyticsGranularity
 import com.ghostteam.findetect.domain.model.AnalyticsSummary
 import com.ghostteam.findetect.domain.model.Category
-import com.ghostteam.findetect.feature.transaction.localizedName
+import com.ghostteam.findetect.feature.transaction.chartCategoryGroups
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DateFormatSymbols
@@ -104,21 +103,16 @@ internal fun AnalyticsChart(
 ) {
     val c = FinTheme.colors
     val locale = LocalConfiguration.current.locales[0]
-    val categories = if (category != null) listOf(category) else summary.transactions.categories.map { it.category }
-    val colors = remember(categories, request.isIncome, c) {
-        if (request.isIncome) {
-            listOf(CategoryChartColor(c.green, outlined = false))
-        } else {
-            val palette = categoryChartColors(categories, c)
-            categories.map { palette.getValue(it.id) }
-        }
-    }
+    val groups = remember(summary.transactions.categories) { chartCategoryGroups(summary.transactions.categories) }
+    val colors = remember(c) { categoryChartColors(c) }
     val values = remember(summary, request.isIncome, category) {
         summary.buckets.map { bucket ->
             when {
                 category != null -> listOf(bucket.amounts[category.id] ?: BigDecimal.ZERO)
                 request.isIncome -> listOf(bucket.total)
-                else -> categories.map { bucket.amounts[it.id] ?: BigDecimal.ZERO }
+                else -> groups.map { group ->
+                    group.members.sumOf { bucket.amounts[it.category.id] ?: BigDecimal.ZERO }
+                }
             }
         }
     }
@@ -218,13 +212,13 @@ internal fun AnalyticsChart(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    categories.forEachIndexed { index, item ->
+                    groups.forEachIndexed { index, group ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val color = colors[index]
                             Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color.fill)
                                 .then(if (color.outlined) Modifier.border(1.dp, c.muted, FinTheme.shapes.round) else Modifier))
                             Text(
-                                item.localizedName(), style = FinTheme.typography.caption, color = c.navy,
+                                group.label(), style = FinTheme.typography.caption, color = c.navy,
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                             )
                         }

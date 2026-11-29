@@ -17,14 +17,10 @@ import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.DayActivity
 import com.ghostteam.findetect.domain.model.LocalDay
 import com.ghostteam.findetect.feature.achievements.AchievementsUiState
-import com.ghostteam.findetect.feature.achievements.StreakAchievementsPreview
 import com.ghostteam.findetect.feature.achievements.achievementsPreviewProgress
 import com.ghostteam.findetect.feature.achievements.nextStreakGoal
 import com.ghostteam.findetect.feature.activity.DayActivityUiState
 import com.ghostteam.findetect.feature.activity.NoSpendingSection
-import com.ghostteam.findetect.feature.gamification.XpProgressCard
-import com.ghostteam.findetect.feature.gamification.XpProgressUiState
-import com.ghostteam.findetect.domain.usecase.CalculateXpProgressUseCase
 import kotlinx.datetime.TimeZone
 
 @Composable
@@ -33,7 +29,6 @@ fun StreakScreen(
     onBack: () -> Unit,
     onConfirmNoSpending: () -> Unit,
     onRetry: () -> Unit,
-    onOpenAchievements: () -> Unit,
 ) {
     FinSubScreen(title = stringResource(R.string.streak_title), onBack = onBack, titleMaxLines = 2) {
         when {
@@ -48,9 +43,6 @@ fun StreakScreen(
                 val goal = state.achievements.progress?.nextStreakGoal()
                 StreakCard(state.progress, state.loading, state.error, onRetry, goal)
                 NoSpendingSection(state.dayStatus, onConfirmNoSpending, onRetry)
-                StreakAchievementsPreview(state.achievements, onOpenAchievements, onRetry)
-                XpProgressCard(state.xp, onRetry, expanded = true)
-                FinNotice(stringResource(R.string.streak_every_day_title), text = stringResource(R.string.streak_every_day_hint))
                 val progress = state.progress
                 if (progress != null && !state.loading && !state.error) {
                     FinRow(title = stringResource(R.string.streak_record_title), trailing = {
@@ -74,8 +66,7 @@ private fun StreakScreenPreview() {
         StreakScreen(StreakUiState(
             dayStatus = DayActivityUiState(LocalDay(progress.today, TimeZone.UTC), DayActivity(), loading = false),
             progress = progress, loading = false, gameElementsEnabled = true,
-            xp = XpProgressUiState(CalculateXpProgressUseCase()(700L), loading = false),
             achievements = AchievementsUiState(achievementsPreviewProgress(), loading = false),
-        ), {}, {}, {}, {})
+        ), {}, {}, {})
     }
 }
