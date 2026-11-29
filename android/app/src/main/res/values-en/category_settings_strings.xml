@@ -3,6 +3,7 @@
     <string name="category_settings_title">Manage categories</string>
     <string name="category_settings_hint">Custom categories and transaction choices</string>
     <string name="category_settings_name">Category name</string>
+    <string name="category_settings_icon">Category icon</string>
     <string name="category_settings_name_too_long">Maximum %1$d characters</string>
     <string name="category_settings_add">Add category</string>
     <string name="category_settings_remove">Delete a custom category</string>

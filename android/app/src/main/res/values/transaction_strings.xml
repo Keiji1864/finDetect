@@ -4,6 +4,7 @@
     <string name="transaction_understood">Понятно</string>
     <string name="transaction_saved">Операция сохранена</string>
     <string name="transaction_other_currency">Операция записана на счёт в %1$s. Переключить валюту отображения, чтобы увидеть её в списке?</string>
+    <string name="transaction_other_currency_display">Сейчас показаны операции в %1$s, а эта операция сохранена на счёте в %2$s. Переключите валюту, чтобы увидеть её в списке.</string>
     <string name="transaction_switch_currency">Переключить на %1$s</string>
     <string name="transaction_switch_error">Операция уже сохранена. Не удалось переключить валюту отображения на %1$s. Попробуйте ещё раз.</string>
     <string name="transaction_account_balance">%1$s · Остаток %2$s</string>

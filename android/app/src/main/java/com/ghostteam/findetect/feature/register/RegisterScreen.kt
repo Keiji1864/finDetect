@@ -40,6 +40,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.AuthField
+import com.ghostteam.findetect.domain.model.AuthFieldError
 import com.ghostteam.findetect.feature.session.*
 
 @Composable
@@ -58,6 +59,13 @@ fun RegisterScreen(
     var submitted by rememberSaveable { mutableStateOf(false) }
 
     val localErrors = if (submitted && !state.accountCreated) AuthFormValidation.registration(name, email, password, repeat) else emptyMap()
+    val passwordError = localErrors[AuthField.PASSWORD] ?: state.fieldErrors[AuthField.PASSWORD]
+    val passwordErrorText = if (passwordError == AuthFieldError.PASSWORD_LENGTH) {
+        stringResource(
+            if (password.length > AuthFormValidation.MAX_PASSWORD) R.string.ui_register_password_too_long
+            else R.string.ui_register_password_error,
+        )
+    } else authFieldText(AuthField.PASSWORD, passwordError)
     val working = state.working
     val editable = !working && !state.accountCreated
     val feedback = message ?: authFormMessage(state)
@@ -121,7 +129,7 @@ fun RegisterScreen(
                 onValueChange = { password = it; onFieldChange(AuthField.PASSWORD) },
                 enabled = editable,
                 placeholder = stringResource(R.string.ui_login_password_placeholder),
-                errorText = authFieldText(AuthField.PASSWORD, localErrors[AuthField.PASSWORD] ?: state.fieldErrors[AuthField.PASSWORD]),
+                errorText = passwordErrorText,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
             )
             FinPasswordField(

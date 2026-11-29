@@ -6,7 +6,9 @@
     <string name="achievements_read_error">Could not load achievements</string>
     <string name="achievements_game_disabled">Game features are off</string>
     <string name="achievements_game_disabled_hint">You still earn achievements and XP. Turn on game features in Settings to see them.</string>
-    <string name="achievement_locked">Locked</string>
+    <string name="achievements_view_all">View all</string>
+    <string name="achievement_redacted">CLASSIFIED</string>
+    <string name="achievement_stamp">EVIDENCE ACCEPTED</string>
     <string name="achievement_earned_on">Earned %1$s</string>
     <string name="achievement_progress">Progress: %1$d of %2$d</string>
     <string name="achievement_reward">Reward: %1$d XP</string>

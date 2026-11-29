@@ -7,6 +7,6 @@ interface BalanceRepository {
     /** Includes deleted accounts; null only when the ID does not exist. */
     fun observeAccount(accountId: String): Flow<AccountBalance?>
 
-    /** Only active accounts of this currency; includeInForecast does not affect this list. */
-    fun observeAccounts(currency: String): Flow<List<AccountBalance>>
+    /** Active accounts, optionally limited to a currency. Includes accounts excluded from forecasts. */
+    fun observeAccounts(currency: String? = null): Flow<List<AccountBalance>>
 }

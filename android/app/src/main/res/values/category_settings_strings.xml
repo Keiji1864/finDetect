@@ -3,6 +3,7 @@
     <string name="category_settings_title">Настроить категории</string>
     <string name="category_settings_hint">Свои категории и выбор в операциях</string>
     <string name="category_settings_name">Название категории</string>
+    <string name="category_settings_icon">Иконка категории</string>
     <string name="category_settings_name_too_long">Не больше %1$d символов</string>
     <string name="category_settings_add">Добавить категорию</string>
     <string name="category_settings_remove">Удалить свою категорию</string>

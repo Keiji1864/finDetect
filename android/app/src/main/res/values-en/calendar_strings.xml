@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_previous_year">Previous year</string>
+    <string name="calendar_next_year">Next year</string>
+    <string name="calendar_choose_month">Choose a month</string>
+    <string name="calendar_month_range_hint">Choose the first and last months of the period.</string>
+    <string name="calendar_month_range_end_hint">Choose a second month. To use a single month, tap Apply.</string>
+    <string name="calendar_select_whole_month">Select the whole month: %1$s</string>
+</resources>

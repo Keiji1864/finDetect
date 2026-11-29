@@ -38,6 +38,7 @@ import com.ghostteam.findetect.domain.model.*
 import com.ghostteam.findetect.feature.prototype.MainScreenPreview
 import com.ghostteam.findetect.feature.prototype.PrototypeScreen
 import java.math.BigDecimal
+import java.util.Locale
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
@@ -82,8 +83,11 @@ fun TransactionsScreen(
     onEditTransaction: (String) -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val periodLabel = if (period == Period.currentMonth(period.start)) period.start.formatMonth(locale)
-        else stringResource(R.string.transactions_period_range, period.start.formatDate(locale), period.end.formatDate(locale))
+    val periodLabel = when {
+        isIncome -> period.monthRangeLabel(locale)
+        period == Period.currentMonth(period.start) -> period.start.formatMonth(locale)
+        else -> stringResource(R.string.transactions_period_range, period.start.formatDate(locale), period.end.formatDate(locale))
+    }
     val summary = state.summary
     val currency = state.currency?.name
     PrototypeScreen(if (isIncome) R.string.ui_income else R.string.ui_expenses,
@@ -93,7 +97,11 @@ fun TransactionsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FinPeriodChip(periodLabel, onClick = onOpenPeriod)
                 if (summary != null && currency != null) {
-                    Text(formatMoney(summary.total, currency, locale), style = FinTheme.typography.balance, color = FinTheme.colors.navy)
+                    Text(
+                        formatMoney(summary.total, currency, locale),
+                        style = FinTheme.typography.balance,
+                        color = FinTheme.colors.navy,
+                    )
                 }
             }
         }
@@ -108,10 +116,20 @@ fun TransactionsScreen(
                 }
             }
         }
-        if (summary != null && summary.days.isEmpty()) {
+        if (summary != null && summary.days.isEmpty() && !state.loading && !state.error) {
             item(key = "empty") {
-                FinNotice(stringResource(if (isIncome) R.string.transactions_no_income else R.string.transactions_no_expenses),
-                    text = stringResource(R.string.transactions_empty_hint))
+                if (state.hasTransactionHistory == false) {
+                    FirstTransactionEmptyState(
+                        title = stringResource(if (isIncome) R.string.transactions_no_income else R.string.transactions_clean_case),
+                        message = stringResource(if (isIncome) R.string.transactions_first_income_hint else R.string.transactions_first_expense_hint),
+                        showReward = state.firstClueRewardVisible,
+                    )
+                } else {
+                    FinNotice(
+                        title = stringResource(if (isIncome) R.string.transactions_period_no_income else R.string.transactions_period_no_expenses),
+                        text = stringResource(if (isIncome) R.string.transactions_period_income_hint else R.string.transactions_period_expense_hint),
+                    )
+                }
             }
         }
         if (summary != null && summary.categories.isNotEmpty() && currency != null) {
@@ -172,7 +190,9 @@ fun TransactionRow(
 }
 
 @Composable
-internal fun Category.localizedName(): String = if (LocalConfiguration.current.locales[0].language == "en") names.en else names.ru
+internal fun Category.localizedName(): String = localizedName(LocalConfiguration.current.locales[0])
+
+internal fun Category.localizedName(locale: Locale): String = if (locale.language == "en") names.en else names.ru
 
 internal fun transactionsPreviewSummary(isIncome: Boolean = false): TransactionsSummary {
     val date = LocalDate(2026, 11, 14)

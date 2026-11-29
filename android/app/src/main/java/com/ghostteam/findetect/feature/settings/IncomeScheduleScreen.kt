@@ -17,13 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,10 +34,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ghostteam.findetect.core.designsystem.component.finDatePickerColors
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
+import com.ghostteam.findetect.core.designsystem.component.FinDatePickerDialog
 import com.ghostteam.findetect.core.designsystem.component.FinNotice
 import com.ghostteam.findetect.core.designsystem.component.FinSelectField
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
@@ -54,12 +49,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import com.ghostteam.findetect.domain.model.IncomeRepeat
 import com.ghostteam.findetect.domain.model.IncomeSchedule
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 
 @Composable
 internal fun IncomeScheduleRoute(
@@ -86,7 +77,6 @@ internal fun IncomeScheduleRoute(
 }
 
 /** Общая форма даты дохода: черновик сохраняется при повороте, но записывается только по кнопке. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IncomeScheduleForm(
     initial: IncomeSchedule?, today: LocalDate, title: String, onboarding: Boolean, busy: Boolean,
@@ -206,22 +196,18 @@ private fun IncomeScheduleForm(
     }
 
     if (showDate) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = selected.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds())
-        val picked = pickerState.selectedDateMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date }
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(enabled = picked != null && picked > today, onClick = {
-                    picked?.let { selectedDay = it.toEpochDays(); anchorDay = selectedDay }
-                    showDate = false
-                }) { Text(stringResource(R.string.ui_onboarding_date_ok)) }
+        FinDatePickerDialog(
+            date = selected,
+            onDismiss = { showDate = false },
+            onSelect = {
+                selectedDay = it.toEpochDays()
+                anchorDay = selectedDay
             },
-            dismissButton = {
-                TextButton(onClick = { showDate = false }) { Text(stringResource(R.string.ui_onboarding_date_cancel)) }
-            },
-        ) {
-            DatePicker(state = pickerState, colors = finDatePickerColors())
-        }
+            title = stringResource(R.string.ui_onboarding_income_date),
+            confirmLabel = stringResource(R.string.ui_onboarding_date_ok),
+            dismissLabel = stringResource(R.string.ui_onboarding_date_cancel),
+            canConfirm = { it > today },
+        )
     }
     if (showRepeat) {
         SettingsChoiceSheet(

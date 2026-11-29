@@ -10,6 +10,7 @@ import com.ghostteam.findetect.domain.model.StreakProgress
 import com.ghostteam.findetect.domain.repository.SettingsRepository
 import com.ghostteam.findetect.domain.repository.ActivityRepository
 import com.ghostteam.findetect.domain.usecase.ObserveHomeFinanceUseCase
+import com.ghostteam.findetect.domain.usecase.ObserveTransactionHistoryUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveStreakUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveXpProgressUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveAchievementsUseCase
@@ -43,13 +44,14 @@ data class HomeUiState(
     val finance: HomeFinanceSummary? = null,
     val loading: Boolean = true,
     val error: Boolean = false,
-    val gameElementsEnabled: Boolean = false,
+    val gameElementsEnabled: Boolean? = null,
     val dayStatus: DayActivityUiState = DayActivityUiState(day),
     val streak: StreakProgress? = null,
     val streakLoading: Boolean = true,
     val streakError: Boolean = false,
     val xp: XpProgressUiState = XpProgressUiState(),
     val achievements: AchievementsUiState = AchievementsUiState(),
+    val hasTransactionHistory: Boolean? = null,
 )
 
 private data class LoadedHomeFinance(
@@ -68,6 +70,7 @@ class HomeViewModel @Inject constructor(
     private val observeStreak: ObserveStreakUseCase,
     observeXp: ObserveXpProgressUseCase,
     observeAchievements: ObserveAchievementsUseCase,
+    observeHistory: ObserveTransactionHistoryUseCase,
 ) : ViewModel() {
     private val dayStatus = DayActivityStateHolder(viewModelScope, activity, days)
     private val xp = XpProgressStateHolder(viewModelScope, observeXp)
@@ -78,6 +81,11 @@ class HomeViewModel @Inject constructor(
     val state = mutableState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            reload.flatMapLatest { observeHistory() }.collect { hasHistory ->
+                mutableState.update { it.copy(hasTransactionHistory = hasHistory) }
+            }
+        }
         viewModelScope.launch { xp.state.collect { progress -> mutableState.update { it.copy(xp = progress) } } }
         viewModelScope.launch { achievements.state.collect { content -> mutableState.update { it.copy(achievements = content) } } }
         viewModelScope.launch {

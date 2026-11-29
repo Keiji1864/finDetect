@@ -129,7 +129,11 @@ fun AddTransactionSheet(
                         if (!state.accountsLoading && !state.accountsError && state.accounts.isEmpty()) {
                             FinNotice(stringResource(R.string.transaction_no_accounts))
                         }
-                        state.accounts.forEach { balance ->
+                        val currency = state.displayCurrency?.name
+                        val accounts = remember(state.accounts, currency) {
+                            state.accounts.sortedBy { it.account.currency != currency }
+                        }
+                        accounts.forEach { balance ->
                             FinRow(title = balance.account.displayName(),
                                 subtitle = stringResource(R.string.transaction_account_balance,
                                     balance.account.currency, formatMoney(balance.balance, balance.account.currency, LocalConfiguration.current.locales[0])),
@@ -268,20 +272,35 @@ private fun Category.displayName(): String {
 private fun Account.displayName(): String = if (isDeleted) stringResource(R.string.transaction_deleted_account, name) else name
 
 /** Shown only after a local write; switching display currency never repeats that write. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionCurrencyPrompt(state: AddTransactionUiState, onSwitch: () -> Unit, onDismiss: () -> Unit) {
     val currency = state.promptCurrency ?: return
-    AlertDialog(
-        onDismissRequest = { if (!state.switchingCurrency) onDismiss() },
-        title = { Text(stringResource(R.string.transaction_saved)) },
-        text = { Text(stringResource(if (state.switchError) R.string.transaction_switch_error else R.string.transaction_other_currency, currency.name)) },
-        confirmButton = { TextButton(onClick = onSwitch, enabled = !state.switchingCurrency) {
-            Text(stringResource(R.string.transaction_switch_currency, currency.name))
-        } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.switchingCurrency) {
-            Text(stringResource(R.string.transaction_understood))
-        } },
+    val displayCurrency = state.displayCurrency
+    val busy by rememberUpdatedState(state.switchingCurrency)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !busy },
     )
+    FinBottomSheet(onDismiss = { if (!busy) onDismiss() }, sheetState = sheetState) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.transaction_saved), style = FinTheme.typography.subheading, color = FinTheme.colors.navy)
+            Text(
+                when {
+                    state.switchError -> stringResource(R.string.transaction_switch_error, currency.name)
+                    displayCurrency != null -> stringResource(R.string.transaction_other_currency_display, displayCurrency.name, currency.name)
+                    else -> stringResource(R.string.transaction_other_currency, currency.name)
+                },
+                style = FinTheme.typography.label,
+                color = FinTheme.colors.muted,
+            )
+            FinButton(stringResource(R.string.transaction_switch_currency, currency.name), onSwitch, enabled = !busy, loading = busy)
+            FinButton(stringResource(R.string.transaction_understood), onDismiss, style = FinButtonStyle.Secondary, enabled = !busy)
+        }
+    }
 }
 
 @StringRes

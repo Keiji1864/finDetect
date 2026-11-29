@@ -8,6 +8,11 @@
     <string name="ui_share_of_income">Доля в доходах: %1$d%%</string>
     <string name="analytics_all_accounts">Все счета выбранной валюты</string>
     <string name="analytics_empty_hint">За выбранный период в этой валюте нет записанных операций.</string>
+    <string name="analytics_empty_expenses">Нет расходов за этот период</string>
+    <string name="analytics_empty_income">Нет доходов за этот период</string>
+    <string name="analytics_empty_expenses_hint">В выбранной валюте за эти даты нет записанных расходов.</string>
+    <string name="analytics_empty_income_hint">В выбранной валюте за эти даты нет записанных поступлений.</string>
+    <string name="analytics_empty_choose_period">Выбрать другой период</string>
     <string name="analytics_read_error">Не удалось загрузить аналитику. Попробуйте ещё раз.</string>
     <string name="analytics_history">Операции</string>
     <string name="analytics_category_empty">В этой категории пока нет операций</string>

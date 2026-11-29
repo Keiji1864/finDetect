@@ -8,6 +8,11 @@
     <string name="ui_share_of_income">Share of income: %1$d%%</string>
     <string name="analytics_all_accounts">All accounts in the selected currency</string>
     <string name="analytics_empty_hint">No transactions recorded in this currency for the selected period.</string>
+    <string name="analytics_empty_expenses">No expenses for this period</string>
+    <string name="analytics_empty_income">No income for this period</string>
+    <string name="analytics_empty_expenses_hint">No expenses were recorded in this currency for these dates.</string>
+    <string name="analytics_empty_income_hint">No income was recorded in this currency for these dates.</string>
+    <string name="analytics_empty_choose_period">Choose another period</string>
     <string name="analytics_read_error">Could not load analytics. Try again.</string>
     <string name="analytics_history">Transactions</string>
     <string name="analytics_category_empty">No transactions in this category yet</string>

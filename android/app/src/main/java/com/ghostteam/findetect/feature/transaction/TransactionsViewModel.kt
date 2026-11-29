@@ -11,6 +11,7 @@ import com.ghostteam.findetect.domain.model.AppCurrency
 import com.ghostteam.findetect.domain.model.TransactionsSummary
 import com.ghostteam.findetect.domain.repository.SettingsRepository
 import com.ghostteam.findetect.domain.usecase.ObserveTransactionsSummaryUseCase
+import com.ghostteam.findetect.domain.usecase.ObserveTransactionHistoryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
@@ -53,6 +55,8 @@ data class TransactionsUiState(
     val loading: Boolean = true,
     val error: Boolean = false,
     val comparison: PeriodComparison? = null,
+    val hasTransactionHistory: Boolean? = null,
+    val firstClueRewardVisible: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,6 +66,7 @@ class TransactionsViewModel @Inject constructor(
     private val observeSummary: ObserveTransactionsSummaryUseCase,
     private val transactions: TransactionRepository,
     private val days: LocalDayObserver,
+    observeHistory: ObserveTransactionHistoryUseCase,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(TransactionsUiState())
     val state = mutableState.asStateFlow()
@@ -69,6 +74,17 @@ class TransactionsViewModel @Inject constructor(
     private val reload = MutableStateFlow(0)
 
     init {
+        viewModelScope.launch {
+            reload.flatMapLatest {
+                val gameEnabled = settings.settings.map { it.gameElementsEnabled }.distinctUntilChanged()
+                    .onStart { emit(false) }.catch { emit(false) }
+                combine(observeHistory(), gameEnabled) { hasHistory, enabled -> hasHistory to enabled }
+            }.collect { (hasHistory, gameEnabled) ->
+                mutableState.update {
+                    it.copy(hasTransactionHistory = hasHistory, firstClueRewardVisible = hasHistory == false && gameEnabled)
+                }
+            }
+        }
         viewModelScope.launch {
             requests.filterNotNull().flatMapLatest { request ->
                 reload.flatMapLatest {

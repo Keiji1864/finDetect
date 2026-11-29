@@ -1,47 +1,65 @@
 package com.ghostteam.findetect.core.designsystem.component
 
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import androidx.compose.ui.tooling.preview.Preview
+import com.ghostteam.findetect.R
+import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
+import com.ghostteam.findetect.core.util.Period
 import kotlinx.datetime.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Single date selection using the same compact calendar and month browser as ranges. */
 @Composable
-fun FinDatePickerDialog(date: LocalDate, onDismiss: () -> Unit, onSelect: (LocalDate) -> Unit) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDays().toLong() * 86_400_000L)
-    val picked = state.selectedDateMillis?.let { LocalDate.fromEpochDays((it / 86_400_000L).toInt()) }
-    DatePickerDialog(
+fun FinDatePickerDialog(
+    date: LocalDate,
+    onDismiss: () -> Unit,
+    onSelect: (LocalDate) -> Unit,
+    title: String = stringResource(R.string.ui_choose_date),
+    confirmLabel: String = stringResource(android.R.string.ok),
+    dismissLabel: String = stringResource(android.R.string.cancel),
+    canConfirm: (LocalDate) -> Boolean = { true },
+) {
+    var pickedDay by rememberSaveable(date) { mutableIntStateOf(date.toEpochDays()) }
+    var visibleMonth by rememberSaveable(date) { mutableIntStateOf(Period.currentMonth(date).start.toEpochDays()) }
+    var choosingMonth by rememberSaveable(date) { mutableStateOf(false) }
+    val picked = LocalDate.fromEpochDays(pickedDay)
+    FinMessageDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(enabled = picked != null, onClick = {
-                picked?.let(onSelect)
-                onDismiss()
-            }) { Text(stringResource(android.R.string.ok)) }
+        title = title,
+        actions = if (choosingMonth) null else {
+            {
+                FinMessageAction(dismissLabel, onDismiss)
+                FinMessageAction(
+                    confirmLabel,
+                    enabled = canConfirm(picked),
+                    onClick = {
+                        onSelect(picked)
+                        onDismiss()
+                    },
+                )
+            }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-        },
-    ) { DatePicker(state = state, colors = finDatePickerColors()) }
+    ) {
+        FinCalendar(
+            visibleMonth = LocalDate.fromEpochDays(visibleMonth),
+            selectedStart = picked,
+            choosingMonth = choosingMonth,
+            onChoosingMonthChange = { choosingMonth = it },
+            onShowMonth = { visibleMonth = it.toEpochDays() },
+            onSelectDay = { pickedDay = it.toEpochDays() },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true, widthDp = 412, heightDp = 700)
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun finDatePickerColors() = DatePickerDefaults.colors(
-    containerColor = FinTheme.colors.white,
-    selectedDayContainerColor = FinTheme.colors.yellow,
-    selectedDayContentColor = FinTheme.colors.navy,
-    selectedYearContainerColor = FinTheme.colors.yellow,
-    selectedYearContentColor = FinTheme.colors.navy,
-    todayContentColor = FinTheme.colors.navy,
-    todayDateBorderColor = FinTheme.colors.yellow,
-    currentYearContentColor = FinTheme.colors.navy,
-    dayInSelectionRangeContainerColor = FinTheme.colors.cream,
-    dayInSelectionRangeContentColor = FinTheme.colors.navy,
-)
+private fun FinDatePickerDialogPreview() {
+    FinDetectTheme { FinDatePickerDialog(LocalDate(2026, 10, 19), {}, {}) }
+}

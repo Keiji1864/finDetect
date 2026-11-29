@@ -10,13 +10,30 @@
     <string name="streak_grace_restored">Запас восстановлен: семь активных дней подряд снова позволяют сохранить серию при одном пропуске.</string>
     <string name="streak_reset">Можно начать новую серию. Ваш рекорд сохранён.</string>
     <string name="streak_game_disabled">Игровые элементы выключены</string>
-    <string name="streak_game_disabled_hint">Прогресс сохранён. Отмечать дни без трат можно по-прежнему.</string>
+    <string name="streak_game_disabled_hint">Прогресс сохранён. Отмечать дни без трат можно на Главном.</string>
     <string name="streak_day_active">День отмечен</string>
     <string name="streak_day_inactive">День не отмечен</string>
     <string name="streak_day_today_inactive">Сегодня день ещё не отмечен</string>
     <string name="streak_day_future">День ещё не наступил</string>
     <string name="streak_day_description">%1$s. %2$s</string>
     <string name="streak_today_date">%1$s, сегодня</string>
+    <string name="streak_flame_spark">Искра</string>
+    <string name="streak_flame_regular">Пламя</string>
+    <string name="streak_flame_blue">Синее пламя</string>
+    <string name="streak_goal">Цель «%1$s»</string>
+    <string name="streak_goal_reached">Цель достигнута</string>
+    <plurals name="streak_goal_remaining">
+        <item quantity="one">Ещё %1$d день</item>
+        <item quantity="few">Ещё %1$d дня</item>
+        <item quantity="many">Ещё %1$d дней</item>
+        <item quantity="other">Ещё %1$d дней</item>
+    </plurals>
+    <plurals name="streak_tracking_unit">
+        <item quantity="one">день учёта</item>
+        <item quantity="few">дня учёта</item>
+        <item quantity="many">дней учёта</item>
+        <item quantity="other">дней учёта</item>
+    </plurals>
     <plurals name="streak_tracking_days">
         <item quantity="one">%1$d день учёта</item>
         <item quantity="few">%1$d дня учёта</item>

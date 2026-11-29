@@ -14,6 +14,6 @@ class LocalBalanceRepository @Inject constructor(
     override fun observeAccount(accountId: String): Flow<AccountBalance?> =
         balanceDao.observeAccount(accountId).map { it?.toDomain() }
 
-    override fun observeAccounts(currency: String): Flow<List<AccountBalance>> =
+    override fun observeAccounts(currency: String?): Flow<List<AccountBalance>> =
         balanceDao.observeAccounts(currency).map { rows -> rows.map { it.toDomain() } }
 }

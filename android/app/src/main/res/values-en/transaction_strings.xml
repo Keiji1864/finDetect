@@ -4,6 +4,7 @@
     <string name="transaction_understood">Got it</string>
     <string name="transaction_saved">Transaction saved</string>
     <string name="transaction_other_currency">Saved to an account in %1$s. Switch the display currency to see this transaction in the list?</string>
+    <string name="transaction_other_currency_display">You’re currently viewing transactions in %1$s. This transaction was saved to an account in %2$s. Switch the display currency to see it in the list.</string>
     <string name="transaction_switch_currency">Switch to %1$s</string>
     <string name="transaction_switch_error">Transaction already saved. Could not switch the display currency to %1$s. Try again.</string>
     <string name="transaction_account_balance">%1$s · Balance %2$s</string>

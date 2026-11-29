@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.domain.model.AccountCreationError
+import com.ghostteam.findetect.domain.model.AccountBalance
 import com.ghostteam.findetect.domain.model.AppCurrency
 import com.ghostteam.findetect.domain.model.BalanceSummary
 import com.ghostteam.findetect.domain.model.CreateAccountInput
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,6 +36,7 @@ data class AccountsUiState(
     val currencyReady: Boolean = false,
     val loading: Boolean = true,
     val summary: BalanceSummary? = null,
+    val otherAccounts: List<AccountBalance> = emptyList(),
     val readError: Boolean = false,
     val formOpen: Boolean = false,
     val draft: CreateAccountInput = CreateAccountInput(),
@@ -80,23 +84,34 @@ class AccountsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             reload.flatMapLatest {
-                combine(settings.currency, currencyFilter) { default, filter ->
+                val selection = combine(settings.currency, currencyFilter) { default, filter ->
                     AppCurrency.entries.firstOrNull { it.name == filter } ?: default
-                }.distinctUntilChanged().flatMapLatest { currency ->
-                    mutableState.update {
-                        it.copy(currency = currency, currencyReady = true, loading = true, readError = false,
-                            summary = it.summary?.takeIf { summary -> summary.currency == currency.name })
-                    }
-                    observeBalances(currency.name).catch { error ->
+                }.distinctUntilChanged()
+                val balances = observeBalances.observeAll()
+                    .map<List<AccountBalance>, List<AccountBalance>?> { it }
+                    .catch { error ->
                         if (error is CancellationException) throw error
-                        mutableState.update { it.copy(loading = false, readError = true) }
+                        emit(null)
                     }
-                }.catch { error ->
-                    if (error is CancellationException) throw error
-                    mutableState.update { it.copy(loading = false, readError = true, currencyReady = false) }
+                combine(selection, balances) { currency, accounts -> currency to accounts }
+                    .onStart { mutableState.update { it.copy(loading = true, readError = false) } }
+                    .catch { error ->
+                        if (error is CancellationException) throw error
+                        mutableState.update { it.copy(loading = false, readError = true, currencyReady = false) }
+                    }
+            }.collect { (currency, accounts) ->
+                mutableState.update { previous ->
+                    val visibleAccounts = accounts ?: previous.summary?.let { it.accounts + previous.otherAccounts }
+                    val (primary, other) = visibleAccounts.orEmpty().partition { it.account.currency == currency.name }
+                    previous.copy(
+                        currency = currency,
+                        currencyReady = true,
+                        summary = if (visibleAccounts == null) null else BalanceSummary(currency.name, primary),
+                        otherAccounts = other,
+                        loading = false,
+                        readError = accounts == null,
+                    )
                 }
-            }.collect { summary ->
-                mutableState.update { if (it.currency.name == summary.currency) it.copy(summary = summary, loading = false, readError = false) else it }
             }
         }
     }

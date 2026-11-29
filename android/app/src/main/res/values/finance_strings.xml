@@ -3,6 +3,8 @@
     <string name="finance_loading">Загрузка…</string>
     <string name="finance_retry">Повторить</string>
     <string name="accounts_empty">Пока нет счетов в этой валюте</string>
+    <string name="accounts_other_currencies">Другие валюты</string>
+    <string name="accounts_currency_filter_option">%1$s (%2$s)</string>
     <string name="accounts_empty_hint">Добавьте счёт, чтобы записывать расходы и доходы.</string>
     <string name="accounts_read_error">Не удалось загрузить счета. Попробуйте ещё раз.</string>
     <string name="accounts_save_error">Не удалось сохранить счёт. Данные формы сохранены, попробуйте ещё раз.</string>
