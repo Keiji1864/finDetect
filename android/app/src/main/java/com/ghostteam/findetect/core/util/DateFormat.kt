@@ -14,5 +14,8 @@ private fun LocalDate.calendar(): Calendar {
 fun LocalDate.formatDate(locale: Locale = Locale.getDefault()): String =
     DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(calendar().time)
 
+fun LocalDate.formatNumericDate(locale: Locale = Locale.getDefault()): String =
+    DateFormat.getDateInstance(DateFormat.SHORT, locale).format(calendar().time)
+
 fun LocalDate.formatMonth(locale: Locale = Locale.getDefault()): String =
     SimpleDateFormat("LLLL yyyy", locale).format(calendar().time)

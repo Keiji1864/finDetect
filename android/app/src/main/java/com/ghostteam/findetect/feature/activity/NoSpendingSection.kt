@@ -19,7 +19,7 @@ import com.ghostteam.findetect.domain.model.LocalDay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-/** The same no-spending action and feedback on both screens, independent of gamification visibility. */
+/** Shared action and feedback for marking a spend-free day. */
 @Composable
 fun NoSpendingSection(
     state: DayActivityUiState,

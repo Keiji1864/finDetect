@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,34 +34,76 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
+import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import androidx.compose.ui.Alignment
 
 @Composable
+private fun Modifier.fieldSurface(borderColor: Color, borderWidth: Dp): Modifier {
+    val shape = FinTheme.shapes.r12
+    return fillMaxWidth()
+        .heightIn(min = FinDimens.fieldMinHeight)
+        .clip(shape)
+        .background(FinTheme.colors.white)
+        .border(borderWidth, borderColor, shape)
+}
+
+@Composable
 private fun FieldContainer(
     label: String,
-    borderColor: androidx.compose.ui.graphics.Color,
-    borderWidth: androidx.compose.ui.unit.Dp,
+    borderColor: Color,
+    borderWidth: Dp,
     modifier: Modifier = Modifier,
     value: @Composable () -> Unit,
 ) {
-    val shape = FinTheme.shapes.r12
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = FinDimens.fieldMinHeight)
-            .clip(shape)
-            .background(FinTheme.colors.white)
-            .border(borderWidth, borderColor, shape)
+            .fieldSurface(borderColor, borderWidth)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text = label, style = FinTheme.typography.caption, color = FinTheme.colors.muted)
         value()
+    }
+}
+
+/** A read-only field whose header expands or collapses inline content. */
+@Composable
+internal fun FinExpandableField(
+    label: String,
+    action: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = FinTheme.colors
+    Column(modifier.fieldSurface(colors.line, FinDimens.borderWidth)) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = if (expanded) FinDimens.buttonHeight else FinDimens.fieldMinHeight)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(horizontal = FinSpacing.l, vertical = FinSpacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
+        ) {
+            Text(label, Modifier.weight(1f), style = FinTheme.typography.caption, color = colors.muted)
+            Text(action, style = FinTheme.typography.captionMedium, color = colors.navy)
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = FinSpacing.l, end = FinSpacing.l, bottom = FinSpacing.m),
+                verticalArrangement = Arrangement.spacedBy(FinSpacing.s),
+                content = content,
+            )
+        }
     }
 }
 
@@ -198,6 +242,22 @@ private fun FinTextFieldTrailingPreview() {
                         modifier = Modifier.size(FinDimens.iconSize))
                 },
             )
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 364, locale = "ru")
+@Preview(showBackground = true, widthDp = 312, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FinExpandableFieldPreview() {
+    FinDetectTheme {
+        FinExpandableField(
+            label = stringResource(R.string.forecast_explain_action),
+            action = stringResource(R.string.forecast_hide),
+            expanded = true,
+            onToggle = {},
+        ) {
+            Text(stringResource(R.string.forecast_limit_explanation), style = FinTheme.typography.body)
         }
     }
 }

@@ -7,7 +7,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.AchievementCode
+import com.ghostteam.findetect.domain.model.AchievementProgress
 import com.ghostteam.findetect.domain.model.AchievementRules
+import com.ghostteam.findetect.domain.model.AchievementsProgress
+
+internal fun AchievementsProgress.nextStreakGoal(): AchievementProgress? = achievements
+    .asSequence()
+    .filter { it.earned == null && it.code in AchievementRules.streakTargets }
+    .minByOrNull { AchievementRules.streakTargets.getValue(it.code) }
 
 @StringRes
 internal fun AchievementCode.nameRes(): Int = when (this) {

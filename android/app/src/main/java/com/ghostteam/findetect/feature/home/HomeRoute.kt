@@ -4,11 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ghostteam.findetect.feature.forecast.ForecastState
 
 @Composable
 fun HomeRoute(
     userName: String,
-    forecast: @Composable () -> Unit,
+    forecast: ForecastState,
+    onOpenForecast: () -> Unit,
+    onRetryForecast: () -> Unit,
     onAddTransaction: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenStreak: () -> Unit = {},
@@ -22,6 +25,8 @@ fun HomeRoute(
         state = state,
         userName = userName,
         forecast = forecast,
+        onOpenForecast = onOpenForecast,
+        onRetryForecast = onRetryForecast,
         onAddTransaction = onAddTransaction,
         onOpenProfile = onOpenProfile,
         onOpenStreak = onOpenStreak,

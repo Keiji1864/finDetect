@@ -57,6 +57,8 @@ fun FinRow(
     onClick: (() -> Unit)? = null,
     compact: Boolean = false,
     inSheet: Boolean = false,
+    containerColor: Color? = null,
+    titleColor: Color = FinTheme.colors.navy,
 ) {
     val c = FinTheme.colors
     val shape = FinTheme.shapes.r12
@@ -65,7 +67,7 @@ fun FinRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (inSheet) c.paper else c.white)
+            .background(containerColor ?: if (inSheet) c.paper else c.white)
             .then(clickMod)
             .padding(
                 start = 14.dp,
@@ -81,7 +83,7 @@ fun FinRow(
             Text(
                 text = title,
                 style = FinTheme.typography.label,
-                color = c.navy,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

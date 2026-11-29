@@ -43,7 +43,7 @@ class LocalForecastRepository @Inject constructor(private val user: UserDataScop
 
 internal suspend fun AppDatabase.readForecast(currency: AppCurrency, day: LocalDay, accounts: List<AccountBalance>,
     schedule: IncomeSchedule?): SpendingForecast {
-    val start = day.date.minus(28, DateTimeUnit.DAY)
+    val start = day.date.minus(FORECAST_HISTORY_DAYS, DateTimeUnit.DAY)
     val todayStart = day.date.atStartOfDayIn(day.zone)
     val end = day.date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(day.zone)
     val rows = transactionDao().forecastExpenses(currency.name, start.atStartOfDayIn(day.zone), end)

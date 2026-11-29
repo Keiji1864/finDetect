@@ -10,13 +10,26 @@
     <string name="streak_grace_restored">Protection restored. Seven consecutive active days give you another protected missed day.</string>
     <string name="streak_reset">Start a new streak. Your personal best is saved.</string>
     <string name="streak_game_disabled">Game features are off</string>
-    <string name="streak_game_disabled_hint">Progress saved. You can still mark spend-free days.</string>
+    <string name="streak_game_disabled_hint">Progress saved. You can mark spend-free days on Home.</string>
     <string name="streak_day_active">Day marked</string>
     <string name="streak_day_inactive">Day not marked</string>
     <string name="streak_day_today_inactive">Today has not been marked yet</string>
     <string name="streak_day_future">Upcoming day</string>
     <string name="streak_day_description">%1$s. %2$s</string>
     <string name="streak_today_date">%1$s, today</string>
+    <string name="streak_flame_spark">Spark</string>
+    <string name="streak_flame_regular">Flame</string>
+    <string name="streak_flame_blue">Blue flame</string>
+    <string name="streak_goal">Goal · %1$s</string>
+    <string name="streak_goal_reached">Goal reached</string>
+    <plurals name="streak_goal_remaining">
+        <item quantity="one">%1$d day to go</item>
+        <item quantity="other">%1$d days to go</item>
+    </plurals>
+    <plurals name="streak_tracking_unit">
+        <item quantity="one">day tracked</item>
+        <item quantity="other">days tracked</item>
+    </plurals>
     <plurals name="streak_tracking_days">
         <item quantity="one">%1$d day tracked</item>
         <item quantity="other">%1$d days tracked</item>

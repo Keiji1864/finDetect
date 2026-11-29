@@ -6,8 +6,11 @@ import com.ghostteam.findetect.core.time.LocalDayObserver
 import com.ghostteam.findetect.domain.model.StreakProgress
 import com.ghostteam.findetect.domain.repository.ActivityRepository
 import com.ghostteam.findetect.domain.repository.SettingsRepository
+import com.ghostteam.findetect.domain.usecase.ObserveAchievementsUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveStreakUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveXpProgressUseCase
+import com.ghostteam.findetect.feature.achievements.AchievementsStateHolder
+import com.ghostteam.findetect.feature.achievements.AchievementsUiState
 import com.ghostteam.findetect.feature.activity.DayActivityStateHolder
 import com.ghostteam.findetect.feature.activity.DayActivityUiState
 import com.ghostteam.findetect.feature.gamification.XpProgressStateHolder
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -34,6 +38,7 @@ data class StreakUiState(
     val gameElementsEnabled: Boolean? = null,
     val settingsError: Boolean = false,
     val xp: XpProgressUiState = XpProgressUiState(),
+    val achievements: AchievementsUiState = AchievementsUiState(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,9 +49,15 @@ class StreakViewModel @Inject constructor(
     settings: SettingsRepository,
     observeStreak: ObserveStreakUseCase,
     observeXp: ObserveXpProgressUseCase,
+    observeAchievements: ObserveAchievementsUseCase,
 ) : ViewModel() {
     private val dayStatus = DayActivityStateHolder(viewModelScope, activity, days)
     private val xp = XpProgressStateHolder(viewModelScope, observeXp)
+    private val achievements = AchievementsStateHolder(
+        viewModelScope,
+        dayStatus.state.map { it.day }.distinctUntilChanged(),
+        observeAchievements,
+    )
     private val day = MutableStateFlow(dayStatus.state.value.day)
     private val reload = MutableStateFlow(0)
     private val mutableState = MutableStateFlow(StreakUiState(dayStatus.state.value))
@@ -54,6 +65,7 @@ class StreakViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { xp.state.collect { progress -> mutableState.update { it.copy(xp = progress) } } }
+        viewModelScope.launch { achievements.state.collect { content -> mutableState.update { it.copy(achievements = content) } } }
         viewModelScope.launch {
             dayStatus.state.collect { status ->
                 mutableState.update {
@@ -103,6 +115,7 @@ class StreakViewModel @Inject constructor(
     fun retry() {
         dayStatus.retry()
         xp.retry()
+        achievements.retry()
         reload.update { it + 1 }
     }
 }

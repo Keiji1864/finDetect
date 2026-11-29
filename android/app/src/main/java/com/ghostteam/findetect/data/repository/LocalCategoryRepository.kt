@@ -20,7 +20,6 @@ import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 class LocalCategoryRepository(
     private val database: AppDatabase,
@@ -29,8 +28,13 @@ class LocalCategoryRepository(
     private val gate: UserAccessGate,
 ) : CategoryRepository {
     override fun observeAvailable(isIncome: Boolean): Flow<List<Category>> =
-        observeSettings(isIncome).map { settings -> settings.filter { it.enabled }.map { it.category } }
-            .distinctUntilChanged()
+        combine(observeSettings(isIncome), categoryDao.observeUsageCounts(isIncome)) { settings, counts ->
+            val usageById = counts.associate { it.categoryId to it.usageCount }
+            settings.filter { it.enabled }.map { it.category }.sortedWith(
+                compareByDescending<Category> { usageById[it.id] ?: 0L }
+                    .thenBy { defaultPickerOrder[it.id] ?: Int.MAX_VALUE },
+            )
+        }.distinctUntilChanged()
 
     override fun observeSettings(isIncome: Boolean): Flow<List<CategorySetting>> {
         val otherKey = if (isIncome) "other_income" else "other_expense"
@@ -69,7 +73,7 @@ class LocalCategoryRepository(
         }
     }
 
-    override suspend fun addCustom(name: String, isIncome: Boolean) {
+    override suspend fun addCustom(name: String, isIncome: Boolean, icon: FinanceIcon) {
         val title = name.trim()
         require(title.length in 1..Category.MAX_CUSTOM_NAME_LENGTH)
         val id = UUID.randomUUID().toString()
@@ -79,7 +83,7 @@ class LocalCategoryRepository(
                     id = id,
                     key = Category.customKey(id),
                     names = CategoryNames(title, title),
-                    iconId = FinanceIcon.WALLET.key,
+                    iconId = icon.key,
                     isIncome = isIncome,
                 ),
             ),
@@ -106,6 +110,8 @@ class LocalCategoryRepository(
     }
 
     private companion object {
+        val defaultPickerOrder = defaultCategories.filterNot { it.key == "other_expense" || it.key == "other_income" }
+            .mapIndexed { index, category -> category.id to index }.toMap()
         val hiddenCategoryIds = stringSetPreferencesKey("hidden_categories")
         val removedCategoryIds = stringSetPreferencesKey("removed_custom_categories")
     }

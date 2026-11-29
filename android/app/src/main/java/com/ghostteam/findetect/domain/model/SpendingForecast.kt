@@ -7,6 +7,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
+internal const val FORECAST_HISTORY_DAYS = 28
+
 data class ForecastPlan(
     val savings: BigDecimal? = null,
     val payments: BigDecimal? = null,
@@ -16,7 +18,15 @@ data class ForecastPlan(
 enum class ForecastStatus { NO_DATE, DATE_PASSED, NO_ACCOUNTS, READY }
 
 data class ForecastExpense(val date: LocalDate, val categoryId: String, val names: CategoryNames, val amount: BigDecimal)
-data class CategoryGrowth(val names: CategoryNames, val increase: BigDecimal)
+data class CategorySpendingPeriod(val start: LocalDate, val endInclusive: LocalDate, val total: BigDecimal)
+
+data class CategoryGrowth(
+    val names: CategoryNames,
+    val previous: CategorySpendingPeriod,
+    val recent: CategorySpendingPeriod,
+) {
+    val increase: BigDecimal get() = recent.total - previous.total
+}
 data class SpendingForecast(
     val currency: AppCurrency,
     val today: LocalDate,
@@ -34,8 +44,16 @@ data class SpendingForecast(
     val growth: CategoryGrowth? = null,
 ) {
     val daysUntilIncome get() = income?.let { it.toEpochDays() - today.toEpochDays() }
-    val leftToday get() = recommended?.let { (it - spentToday).max(BigDecimal.ZERO) }
+    val leftToday get() = recommended?.let(::leftForToday)
     val available get() = balance - (plan.payments ?: BigDecimal.ZERO) - (plan.savings ?: BigDecimal.ZERO)
+
+    /** Includes the remaining part of today and the full days before the next income. */
+    internal fun futureSpending(dailyAmount: BigDecimal): BigDecimal {
+        val futureDays = requireNotNull(daysUntilIncome) - 1
+        return leftForToday(dailyAmount) + dailyAmount * futureDays.toBigDecimal()
+    }
+
+    private fun leftForToday(dailyAmount: BigDecimal) = (dailyAmount - spentToday).max(BigDecimal.ZERO)
 }
 
 fun calculateForecast(
@@ -52,7 +70,10 @@ fun calculateForecast(
         accounts == 0 -> ForecastStatus.NO_ACCOUNTS
         else -> ForecastStatus.READY
     }
-    val base = SpendingForecast(currency, today, income, balance, accounts, daily.size, status, plan, spentToday)
+    val historyStart = today.minus(FORECAST_HISTORY_DAYS, DateTimeUnit.DAY)
+    val coveredDays = daily.keys.count { it >= historyStart && it < today }
+    val growth = if (coveredDays == FORECAST_HISTORY_DAYS) largestGrowth(expenses, historyStart, today) else null
+    val base = SpendingForecast(currency, today, income, balance, accounts, daily.size, status, plan, spentToday, growth = growth)
     if (status != ForecastStatus.READY) return base
     val days = requireNotNull(base.daysUntilIncome).toBigDecimal()
     val laterDays = days - BigDecimal.ONE
@@ -67,11 +88,10 @@ fun calculateForecast(
     val usual = if (daily.size >= 3) usualDaily(daily, today).dailyAmount(currency) else null
     val recommended = (usual ?: plan.manualDaily)?.min(affordable)
     val projected = recommended?.let {
-        balance - (plan.payments ?: BigDecimal.ZERO) - (it - spentToday).max(BigDecimal.ZERO) - it * laterDays
+        balance - (plan.payments ?: BigDecimal.ZERO) - base.futureSpending(it)
     }
     return base.copy(usualDaily = usual, recommended = recommended, projectedBalance = projected,
-        dailyLimit = affordable.takeIf { plan.savings != null },
-        growth = if (daily.size == 28) largestGrowth(expenses, today.minus(14, DateTimeUnit.DAY)) else null)
+        dailyLimit = affordable.takeIf { plan.savings != null })
 }
 
 private fun BigDecimal.dailyAmount(currency: AppCurrency): BigDecimal =
@@ -91,12 +111,21 @@ private fun usualDaily(daily: Map<LocalDate, BigDecimal>, today: LocalDate): Big
     return weighted.divide(totalWeight, 8, RoundingMode.DOWN)
 }
 
-private fun largestGrowth(expenses: List<ForecastExpense>, midpoint: LocalDate): CategoryGrowth? {
-    val changes = expenses.groupBy { it.categoryId }.values.map { category ->
-        val recent = category.filter { it.date >= midpoint }.sumOf { it.amount }
-        val previous = category.filter { it.date < midpoint }.sumOf { it.amount }
-        CategoryGrowth(category.first().names, recent - previous) to recent
-    }
-    return changes.filter { it.first.increase.signum() > 0 }
-        .maxWithOrNull(compareBy<Pair<CategoryGrowth, BigDecimal>> { it.first.increase }.thenBy { it.second })?.first
+private fun largestGrowth(expenses: List<ForecastExpense>, start: LocalDate, today: LocalDate): CategoryGrowth? {
+    val midpoint = today.minus(FORECAST_HISTORY_DAYS / 2, DateTimeUnit.DAY)
+    val previousEnd = midpoint.minus(1, DateTimeUnit.DAY)
+    val recentEnd = today.minus(1, DateTimeUnit.DAY)
+    return expenses.asSequence()
+        .filter { it.date >= start && it.date < today }
+        .groupBy { it.categoryId }.values.asSequence()
+        .map { category ->
+            val (recent, previous) = category.partition { it.date >= midpoint }
+            CategoryGrowth(
+                names = category.first().names,
+                previous = CategorySpendingPeriod(start, previousEnd, previous.sumOf { it.amount }),
+                recent = CategorySpendingPeriod(midpoint, recentEnd, recent.sumOf { it.amount }),
+            )
+        }
+        .filter { it.increase.signum() > 0 }
+        .maxWithOrNull(compareBy<CategoryGrowth> { it.increase }.thenBy { it.recent.total })
 }

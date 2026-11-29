@@ -1,6 +1,7 @@
 package com.ghostteam.findetect.feature.accounts
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,6 +45,8 @@ fun AccountRow(
     onEdit: () -> Unit,
     onBalance: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    primaryCurrency: Boolean = true,
 ) {
     val account = balance.account
     val locale = LocalConfiguration.current.locales[0]
@@ -49,14 +54,21 @@ fun AccountRow(
     val action = stringResource(R.string.account_balance_action, account.name, amount)
     val interactions = remember(account.id) { MutableInteractionSource() }
     val currency = AppCurrency.entries.firstOrNull { it.name == account.currency }
+    val colors = FinTheme.colors
+    val ink by animateColorAsState(if (primaryCurrency) colors.navy else lerp(colors.navy, colors.muted, 0.65f))
+    val container by animateColorAsState(if (primaryCurrency) colors.white else lerp(colors.white, colors.line, 0.55f))
+    val tile by animateColorAsState(if (primaryCurrency) colors.cream else colors.line)
     FinRow(
         title = account.name,
+        modifier = modifier,
         subtitle = currency?.let { stringResource(it.nameResource) } ?: account.currency,
         onClick = if (enabled) onEdit else null,
+        containerColor = container,
+        titleColor = ink,
         leading = {
-            FinIconTile {
+            FinIconTile(background = tile) {
                 Icon(painterResource(financeIcon(account.iconId).drawableResource), null,
-                    tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp))
+                    tint = ink, modifier = Modifier.size(24.dp))
             }
         },
         trailing = {
@@ -73,7 +85,7 @@ fun AccountRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(amount, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    style = FinTheme.typography.label, color = FinTheme.colors.navy)
+                    style = FinTheme.typography.label, color = ink)
             }
         },
     )

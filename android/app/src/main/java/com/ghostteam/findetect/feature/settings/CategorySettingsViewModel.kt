@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.domain.model.Category
 import com.ghostteam.findetect.domain.model.CategorySetting
+import com.ghostteam.findetect.domain.model.FinanceIcon
 import com.ghostteam.findetect.domain.repository.CategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -20,6 +21,7 @@ internal data class CategorySettingsUiState(
     val isIncome: Boolean = false,
     val categories: List<CategorySetting> = emptyList(),
     val name: String = "",
+    val icon: FinanceIcon = FinanceIcon.WALLET,
     val loading: Boolean = true,
     val readError: Boolean = false,
     val saving: Boolean = false,
@@ -56,12 +58,16 @@ internal class CategorySettingsViewModel @Inject constructor(
         if (!state.value.saving) mutableState.update { it.copy(name = name, writeError = false) }
     }
 
+    fun changeIcon(icon: FinanceIcon) {
+        if (state.value.canEdit) mutableState.update { it.copy(icon = icon, writeError = false) }
+    }
+
     fun add() {
         val current = state.value
         if (!current.canAdd) return
         write {
-            repository.addCustom(current.name, current.isIncome)
-            mutableState.update { it.copy(name = "") }
+            repository.addCustom(current.name, current.isIncome, current.icon)
+            mutableState.update { it.copy(name = "", icon = FinanceIcon.WALLET) }
         }
     }
 

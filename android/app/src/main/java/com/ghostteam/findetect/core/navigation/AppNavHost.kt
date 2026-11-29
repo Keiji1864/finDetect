@@ -3,11 +3,8 @@ package com.ghostteam.findetect.core.navigation
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +15,10 @@ import androidx.navigation.navArgument
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import com.ghostteam.findetect.core.designsystem.theme.FinDimens
+import com.ghostteam.findetect.core.designsystem.component.FinMessageAction
+import com.ghostteam.findetect.core.designsystem.component.FinMessageDialog
+import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.SessionState
 import com.ghostteam.findetect.domain.model.OnboardingStep
@@ -166,7 +167,7 @@ fun AppNavHost(
         containerColor = FinTheme.colors.paper,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
-            SnackbarHost(transactionSnackbar)
+            FinSnackbarHost(transactionSnackbar, Modifier.padding(horizontal = FinDimens.screenPadding))
         },
         bottomBar = {
             if (showBottomBar) {
@@ -195,20 +196,17 @@ fun AppNavHost(
 
             composable(Destination.PinOffer.route) {
                 val later = { advance(OnboardingStep.DONE, Destination.Home) }
-                AlertDialog(
+                FinMessageDialog(
                     onDismissRequest = later,
-                    title = { Text(stringResource(R.string.pin_offer_title)) },
-                    text = { Text(stringResource(R.string.ui_pin_hint)) },
-                    containerColor = FinTheme.colors.paper,
-                    confirmButton = {
-                        TextButton(onClick = { advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin) }) {
-                            Text(stringResource(R.string.pin_enable))
-                        }
+                    title = stringResource(R.string.pin_offer_title),
+                    actions = {
+                        FinMessageAction(stringResource(R.string.pin_offer_later), later)
+                        FinMessageAction(
+                            stringResource(R.string.pin_enable),
+                            onClick = { advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin) },
+                        )
                     },
-                    dismissButton = {
-                        TextButton(onClick = later) { Text(stringResource(R.string.pin_offer_later)) }
-                    },
-                )
+                ) { Text(stringResource(R.string.ui_pin_hint)) }
             }
 
             composable(Destination.OnboardingPin.route) {
@@ -231,12 +229,12 @@ fun AppNavHost(
             }
 
             composable(Destination.Home.route) {
+                val forecast by forecastModel.state.collectAsStateWithLifecycle()
                 HomeRoute(
                     userName = session.user.name,
-                    forecast = {
-                        val state by forecastModel.state.collectAsStateWithLifecycle()
-                        HomeForecast(state, forecastModel::retry) { open(Destination.Forecast) }
-                    },
+                    forecast = forecast,
+                    onOpenForecast = { open(Destination.Forecast) },
+                    onRetryForecast = forecastModel::retry,
                     onAddTransaction = {
                         openTransaction(AddTransactionMode.Switchable)
                     },
@@ -257,7 +255,7 @@ fun AppNavHost(
             }
 
             composable(Destination.Streak.route) {
-                StreakRoute(onBack = back)
+                StreakRoute(onBack = back, onOpenAchievements = { open(Destination.Achievements) })
             }
 
             composable(Destination.Achievements.route) {
@@ -280,9 +278,9 @@ fun AppNavHost(
             }
 
             composable(Destination.Incomes.route) {
-                val incomePeriod by financePeriodViewModel.incomePeriod.collectAsStateWithLifecycle()
                 IncomeRoute(
-                    period = incomePeriod,
+                    periodSelection = financePeriodViewModel.incomeSelection,
+                    onApplyPeriod = financePeriodViewModel::applyIncome,
                     onAddTransaction = {
                         openTransaction(AddTransactionMode.Income)
                     },
@@ -475,45 +473,17 @@ fun AppNavHost(
     }
 
     if (sessionUi.confirmLogout) {
-        AlertDialog(
+        FinMessageDialog(
             onDismissRequest = sessionModel::dismissLogout,
-            containerColor = FinTheme.colors.paper,
-            title = {
-                Text(
-                    stringResource(R.string.session_logout_title),
-                    style = FinTheme.typography.heading,
-                    color = FinTheme.colors.navy,
+            title = stringResource(R.string.session_logout_title),
+            actions = {
+                FinMessageAction(stringResource(R.string.session_stay), sessionModel::dismissLogout)
+                FinMessageAction(
+                    stringResource(R.string.ui_sign_out),
+                    onClick = { sessionModel.logout(confirmed = true) },
+                    color = FinTheme.colors.red,
                 )
             },
-            text = {
-                Text(
-                    stringResource(R.string.session_logout_pending),
-                    style = FinTheme.typography.body,
-                    color = FinTheme.colors.navy,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        sessionModel.logout(confirmed = true)
-                    },
-                ) {
-                    Text(
-                        stringResource(R.string.ui_sign_out),
-                        color = FinTheme.colors.red,
-                        style = FinTheme.typography.label,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = sessionModel::dismissLogout) {
-                    Text(
-                        stringResource(R.string.session_stay),
-                        color = FinTheme.colors.navy,
-                        style = FinTheme.typography.label,
-                    )
-                }
-            },
-        )
+        ) { Text(stringResource(R.string.session_logout_pending)) }
     }
 }

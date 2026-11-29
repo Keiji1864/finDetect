@@ -15,6 +15,7 @@ data class FinShapes(
     /** Кнопки, поля, карточки, плашки, строки списка, переключатель типа, иконка-плитка 40 dp */
     val r12: RoundedCornerShape = RoundedCornerShape(12.dp),
     val r16: RoundedCornerShape = RoundedCornerShape(16.dp),
+    val r24: RoundedCornerShape = RoundedCornerShape(24.dp),
     /** Шторка, только верхние углы */
     val sheet: RoundedCornerShape = RoundedCornerShape(
         topStart = 24.dp,
@@ -36,5 +37,5 @@ fun FinShapes.toMaterial() = Shapes(
     small = r8,
     medium = r12,
     large = r16,
-    extraLarge = RoundedCornerShape(24.dp),
+    extraLarge = r24,
 )

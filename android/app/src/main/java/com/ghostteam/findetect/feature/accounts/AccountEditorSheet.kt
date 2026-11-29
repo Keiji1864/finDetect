@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -115,26 +113,20 @@ fun AccountEditorSheet(
         }
     }
     if (state.confirmDelete) {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            containerColor = FinTheme.colors.white,
-            titleContentColor = FinTheme.colors.navy,
-            textContentColor = FinTheme.colors.muted,
+        FinMessageDialog(
             onDismissRequest = { if (!state.busy) onCancelDelete() },
-            title = { Text(stringResource(R.string.account_delete_title, state.balance?.account?.name.orEmpty())) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.account_delete_history_hint))
-                    if (state.error == AccountEditorError.DELETE) {
-                        Text(stringResource(R.string.account_edit_delete_error), color = FinTheme.colors.red)
-                    }
-                }
+            title = stringResource(R.string.account_delete_title, state.balance?.account?.name.orEmpty()),
+            dismissEnabled = !state.busy,
+            actions = {
+                FinMessageAction(stringResource(R.string.account_delete_cancel), onCancelDelete, enabled = !state.busy)
+                FinMessageAction(stringResource(R.string.account_delete_confirm), onDelete, enabled = !state.busy, color = FinTheme.colors.red)
             },
-            confirmButton = { TextButton(onClick = onDelete, enabled = !state.busy) {
-                Text(stringResource(R.string.account_delete_confirm), color = FinTheme.colors.red)
-            } },
-            dismissButton = { TextButton(onClick = onCancelDelete, enabled = !state.busy) { Text(stringResource(R.string.account_delete_cancel)) } },
-        )
+        ) {
+            Text(stringResource(R.string.account_delete_history_hint))
+            if (state.error == AccountEditorError.DELETE) {
+                Text(stringResource(R.string.account_edit_delete_error), color = FinTheme.colors.red)
+            }
+        }
     }
 }
 

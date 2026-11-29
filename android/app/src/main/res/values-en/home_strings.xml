@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_finance_read_error">Could not load your financial data. Try again.</string>
-    <string name="home_finance_unavailable">Data unavailable</string>
+    <string name="home_budget_spent">Spent today %1$s</string>
+    <string name="home_budget_recommended">Daily recommendation %1$s</string>
+    <string name="home_budget_overspent">%1$s over the recommendation</string>
+    <string name="home_clue_label">Clue</string>
+    <string name="home_clue_suspect">Suspect · %1$s</string>
+    <string name="home_clue_increase">+%1$s</string>
+    <string name="home_clue_increase_description">Spending increased by %1$s</string>
     <string name="home_spending_more">%1$s more than yesterday</string>
     <string name="home_spending_less">%1$s less than yesterday</string>
     <string name="home_spending_same">Same as yesterday</string>
     <string name="home_no_spending_two_days">No spending today or yesterday</string>
     <string name="home_no_transactions">No transactions in this currency yet</string>
-    <string name="home_no_transactions_hint">Add an expense or income to see recent transactions here.</string>
+    <string name="home_no_transactions_hint">Switch the display currency or add a transaction in this currency.</string>
+    <string name="home_first_transaction_hint">Add an expense or income to see recent transactions here.</string>
     <string name="home_transaction_subtitle">%1$s · %2$s</string>
 </resources>
