@@ -62,7 +62,6 @@ import com.ghostteam.findetect.core.navigation.BottomBar
 fun PrototypeScreen(
     @StringRes title: Int,
     modifier: Modifier = Modifier,
-    floatingAction: Boolean = false,
     action: (@Composable () -> Unit)? = null,
     onSettings: () -> Unit = {},
     onAnalytics: (() -> Unit)? = null,
@@ -80,18 +79,13 @@ fun PrototypeScreen(
                     start = FinDimens.screenPadding,
                     end = FinDimens.screenPadding,
                     top = 8.dp,
-                    bottom = if (floatingAction && action != null) FinDimens.floatingPanelContentInset else 16.dp,
+                    bottom = if (action != null) FinDimens.floatingPanelContentInset else 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
                 content = content,
             )
-            if (floatingAction && action != null) {
+            if (action != null) {
                 FinFloatingActionPanel(Modifier.align(Alignment.BottomCenter)) { action() }
-            }
-        }
-        if (!floatingAction && action != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = FinDimens.screenPadding, vertical = 16.dp)) {
-                action()
             }
         }
     }

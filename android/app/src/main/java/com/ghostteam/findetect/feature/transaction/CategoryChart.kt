@@ -60,8 +60,25 @@ private val SelectedRingStroke = 24.dp
 private val RingStroke = 19.dp
 private val LegendMaxHeight = 184.dp
 
+internal data class ChartCategoryGroup(val members: List<CategoryTotal>, val isOther: Boolean) {
+    val id = if (isOther) "other" else "category/" + members.single().category.id
+    val amount = members.sumOf { it.amount }
+    val percentage = members.sumOf { it.percentage }
+
+    @Composable
+    fun label() = if (isOther) stringResource(R.string.chart_other_categories) else members.single().category.localizedName()
+}
+
+internal fun chartCategoryGroups(categories: List<CategoryTotal>): List<ChartCategoryGroup> {
+    val ranked = categories.sortedWith(compareByDescending<CategoryTotal> { it.amount }.thenBy { it.category.id })
+    return buildList {
+        ranked.take(4).forEach { add(ChartCategoryGroup(listOf(it), isOther = false)) }
+        if (ranked.size > 4) add(ChartCategoryGroup(ranked.drop(4), isOther = true))
+    }
+}
+
 private data class CategorySlice(
-    val total: CategoryTotal,
+    val group: ChartCategoryGroup,
     val sweep: Float,
     val color: CategoryChartColor,
 )
@@ -72,16 +89,16 @@ fun CategoryChart(categories: List<CategoryTotal>, total: BigDecimal, currency: 
     if (categories.isEmpty() || total.signum() <= 0) return
     val colors = FinTheme.colors
     val slices = remember(categories, total, colors) {
-        val palette = categoryChartColors(categories.map { it.category }, colors)
-        categories.map { amount ->
-            val sweep = amount.amount.divide(total, MathContext.DECIMAL64).toFloat() * 360f
-            CategorySlice(amount, sweep, palette.getValue(amount.category.id))
+        val palette = categoryChartColors(colors)
+        chartCategoryGroups(categories).mapIndexed { index, group ->
+            val sweep = group.amount.divide(total, MathContext.DECIMAL64).toFloat() * 360f
+            CategorySlice(group, sweep, palette[index])
         }
     }
     val isIncome = categories.first().category.isIncome
     var selectedId by rememberSaveable(currency, isIncome) { mutableStateOf<String?>(null) }
-    val selected = slices.firstOrNull { it.total.category.id == selectedId } ?: slices.first()
-    val displayedId = selected.total.category.id
+    val selected = slices.firstOrNull { it.group.id == selectedId } ?: slices.first()
+    val displayedId = selected.group.id
     LaunchedEffect(selectedId, displayedId) {
         if (selectedId != null && selectedId != displayedId) selectedId = null
     }
@@ -126,8 +143,8 @@ private fun CategoryRing(
     val type = FinTheme.typography
     val latestSelect by rememberUpdatedState(onSelect)
     val locale = LocalConfiguration.current.locales[0]
-    val name = selected.total.category.localizedName()
-    val value = formatMoney(selected.total.amount, currency, locale)
+    val name = selected.group.label()
+    val value = formatMoney(selected.group.amount, currency, locale)
     val description = stringResource(R.string.transactions_chart_selection, name, value)
 
     Box(
@@ -147,7 +164,7 @@ private fun CategoryRing(
                         end += it.sweep
                         angle < end
                     } ?: slices.last()
-                    latestSelect(target.total.category.id)
+                    latestSelect(target.group.id)
                 }
             },
         ) {
@@ -186,7 +203,7 @@ private fun CategoryRing(
             BasicText(
                 value,
                 style = type.subheading.copy(
-                    color = if (selected.total.category.isIncome) colors.green else colors.navy,
+                    color = colors.navy,
                     textAlign = TextAlign.Center,
                     lineHeight = TextUnit.Unspecified,
                 ),
@@ -209,7 +226,7 @@ private fun CategoryLegend(
     val type = FinTheme.typography
     val shape = FinTheme.shapes.r8
     val state = rememberLazyListState()
-    val selectedIndex = slices.indexOfFirst { it.total.category.id == selectedId }
+    val selectedIndex = slices.indexOfFirst { it.group.id == selectedId }
     LaunchedEffect(selectedId, selectedIndex) {
         val layout = state.layoutInfo
         val fullyVisible = layout.visibleItemsInfo.any {
@@ -241,13 +258,13 @@ private fun CategoryLegend(
         }.padding(end = FinSpacing.xs).selectableGroup(),
         state = state,
     ) {
-        items(slices, key = { it.total.category.id }) { slice ->
-            val category = slice.total.category
-            val selected = category.id == selectedId
+        items(slices, key = { it.group.id }) { slice ->
+            val group = slice.group
+            val selected = group.id == selectedId
             Row(
                 Modifier.fillMaxWidth().heightIn(min = FinDimens.buttonHeight).clip(shape)
                     .background(if (selected) colors.cream else Color.Transparent)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(category.id) })
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(group.id) })
                     .padding(horizontal = FinSpacing.xs, vertical = FinSpacing.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs),
@@ -255,7 +272,7 @@ private fun CategoryLegend(
                 val dot = Modifier.size(10.dp).background(slice.color.fill, FinTheme.shapes.round)
                 Box(if (slice.color.outlined) dot.border(FinDimens.borderWidth, colors.muted, FinTheme.shapes.round) else dot)
                 Text(
-                    category.localizedName(),
+                    group.label(),
                     Modifier.weight(1f),
                     style = if (selected) type.captionMedium else type.caption,
                     color = colors.navy,
@@ -263,7 +280,7 @@ private fun CategoryLegend(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(stringResource(R.string.ui_percentage, slice.total.percentage), style = type.caption, color = colors.navy)
+                Text(stringResource(R.string.ui_percentage, group.percentage), style = type.caption, color = colors.navy)
             }
         }
     }

@@ -58,7 +58,6 @@ fun HomeScreen(
 
     PrototypeScreen(
         R.string.ui_home,
-        floatingAction = true,
         showLogo = true,
         onSettings = onOpenSettings,
         onAnalytics = onOpenAnalytics,

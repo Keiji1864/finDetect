@@ -172,6 +172,12 @@ fun AppNavHost(
         bottomBar = {
             if (showBottomBar) {
                 BottomBar(currentRoute ?: Destination.Home.route) { route ->
+                    if (currentRoute == Destination.Accounts.route && route == Destination.Home.route &&
+                        controller.previousBackStackEntry?.destination?.route == Destination.Forecast.route
+                    ) {
+                        controller.popBackStack()
+                        return@BottomBar
+                    }
                     controller.navigate(route) {
                         popUpTo(Destination.Home.route) {
                             saveState = true
@@ -255,7 +261,7 @@ fun AppNavHost(
             }
 
             composable(Destination.Streak.route) {
-                StreakRoute(onBack = back, onOpenAchievements = { open(Destination.Achievements) })
+                StreakRoute(onBack = back)
             }
 
             composable(Destination.Achievements.route) {
