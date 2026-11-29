@@ -8,13 +8,10 @@ import com.ghostteam.findetect.domain.repository.ActivityRepository
 import com.ghostteam.findetect.domain.repository.SettingsRepository
 import com.ghostteam.findetect.domain.usecase.ObserveAchievementsUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveStreakUseCase
-import com.ghostteam.findetect.domain.usecase.ObserveXpProgressUseCase
 import com.ghostteam.findetect.feature.achievements.AchievementsStateHolder
 import com.ghostteam.findetect.feature.achievements.AchievementsUiState
 import com.ghostteam.findetect.feature.activity.DayActivityStateHolder
 import com.ghostteam.findetect.feature.activity.DayActivityUiState
-import com.ghostteam.findetect.feature.gamification.XpProgressStateHolder
-import com.ghostteam.findetect.feature.gamification.XpProgressUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -37,7 +34,6 @@ data class StreakUiState(
     val error: Boolean = false,
     val gameElementsEnabled: Boolean? = null,
     val settingsError: Boolean = false,
-    val xp: XpProgressUiState = XpProgressUiState(),
     val achievements: AchievementsUiState = AchievementsUiState(),
 )
 
@@ -48,11 +44,9 @@ class StreakViewModel @Inject constructor(
     activity: ActivityRepository,
     settings: SettingsRepository,
     observeStreak: ObserveStreakUseCase,
-    observeXp: ObserveXpProgressUseCase,
     observeAchievements: ObserveAchievementsUseCase,
 ) : ViewModel() {
     private val dayStatus = DayActivityStateHolder(viewModelScope, activity, days)
-    private val xp = XpProgressStateHolder(viewModelScope, observeXp)
     private val achievements = AchievementsStateHolder(
         viewModelScope,
         dayStatus.state.map { it.day }.distinctUntilChanged(),
@@ -64,7 +58,6 @@ class StreakViewModel @Inject constructor(
     val state = mutableState.asStateFlow()
 
     init {
-        viewModelScope.launch { xp.state.collect { progress -> mutableState.update { it.copy(xp = progress) } } }
         viewModelScope.launch { achievements.state.collect { content -> mutableState.update { it.copy(achievements = content) } } }
         viewModelScope.launch {
             dayStatus.state.collect { status ->
@@ -114,7 +107,6 @@ class StreakViewModel @Inject constructor(
 
     fun retry() {
         dayStatus.retry()
-        xp.retry()
         achievements.retry()
         reload.update { it + 1 }
     }

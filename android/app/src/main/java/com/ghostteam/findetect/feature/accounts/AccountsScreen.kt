@@ -97,11 +97,7 @@ fun AccountsScreen(
         R.string.ui_accounts,
         onAnalytics = onOpenAnalytics,
         onSettings = onOpenSettings,
-        action = if (empty) {
-            {
-                FinButton(stringResource(R.string.ui_add_account), onCreate, enabled = canCreate && accountActionsEnabled)
-            }
-        } else null,
+        action = { FinButton(stringResource(R.string.ui_add_account), onCreate, enabled = canCreate && accountActionsEnabled) },
     ) {
         item(key = "balance") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -158,11 +154,6 @@ fun AccountsScreen(
                 )
             }
             accountRows(state.otherAccounts, false, accountActionsEnabled, onEditAccount, onAdjustBalance)
-        }
-        if (!empty) {
-            item(key = "add") {
-                FinButton(stringResource(R.string.ui_add_account), onCreate, style = FinButtonStyle.Secondary, enabled = canCreate)
-            }
         }
     }
 }

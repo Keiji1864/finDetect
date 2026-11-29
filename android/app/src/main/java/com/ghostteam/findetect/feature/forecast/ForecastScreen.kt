@@ -1,17 +1,12 @@
 package com.ghostteam.findetect.feature.forecast
 
 import android.content.res.Configuration
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -20,7 +15,6 @@ import com.ghostteam.findetect.core.designsystem.component.*
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
-import com.ghostteam.findetect.core.util.formatDate
 import com.ghostteam.findetect.core.util.formatMoney
 import com.ghostteam.findetect.domain.model.*
 import java.math.BigDecimal
@@ -51,13 +45,7 @@ internal fun ForecastScreen(
     state: ForecastState, back: () -> Unit, retry: () -> Unit, editIncome: () -> Unit,
     accounts: () -> Unit, save: suspend (SpendingForecast, ForecastPlan) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val details = remember { BringIntoViewRequester() }
-    val focus = LocalFocusManager.current
-    LaunchedEffect(expanded) { if (expanded) details.bringIntoView() }
-    val goBack = { if (expanded) expanded = false else back() }
-    BackHandler(enabled = expanded) { expanded = false }
-    FinSubScreenFrame(stringResource(R.string.forecast_title), goBack, Modifier, 2) {
+    FinSubScreenFrame(stringResource(R.string.forecast_title), back, Modifier, 2) {
         val f = state.result
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -72,47 +60,10 @@ internal fun ForecastScreen(
                     ForecastRecommendation(f)
                     ForecastBudgetBreakdown(f)
                     key(f.currency, f.income) { ForecastPlanFields(f, save) }
-                    FinExpandableField(
-                        label = stringResource(R.string.forecast_explain_action),
-                        action = stringResource(if (expanded) R.string.forecast_hide else R.string.forecast_show),
-                        expanded = expanded,
-                        onToggle = {
-                            focus.clearFocus()
-                            expanded = !expanded
-                        },
-                        modifier = Modifier.bringIntoViewRequester(details),
-                    ) {
-                        ForecastDetails(f, state.tips, editIncome, accounts)
-                    }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ForecastDetails(f: SpendingForecast, tips: Boolean, editIncome: () -> Unit, accounts: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    f.usualDaily?.let {
-        Text(stringResource(R.string.forecast_usual, f.money(it), f.knownDays), style = FinTheme.typography.body)
-    }
-    if (f.plan.payments != null) {
-        Text(stringResource(R.string.forecast_payments_update), style = FinTheme.typography.body)
-    }
-    if (f.dailyLimit != null) {
-        Text(stringResource(R.string.forecast_limit_explanation), style = FinTheme.typography.body)
-    }
-    if (f.spentToday.signum() > 0) Text(stringResource(R.string.forecast_today_explanation), style = FinTheme.typography.caption)
-    if (f.usualDaily != null && f.recommended != null && f.recommended < f.usualDaily)
-        Text(stringResource(R.string.forecast_capped), style = FinTheme.typography.caption)
-    if (tips) f.growth?.let {
-        val name = if (locale.language == "en") it.names.en else it.names.ru
-        FinNotice(stringResource(R.string.forecast_category, name, f.money(it.increase)),
-            text = stringResource(R.string.forecast_category_action))
-    }
-    FinRow(stringResource(R.string.income_schedule_title), subtitle = requireNotNull(f.income).formatDate(locale), onClick = editIncome)
-    FinRow(stringResource(R.string.forecast_accounts_action), subtitle = stringResource(R.string.forecast_balances,
-        f.accounts, f.money(f.balance)), onClick = accounts)
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 840)

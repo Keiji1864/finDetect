@@ -88,4 +88,5 @@
     <string name="ui_savings_balance">₽5,000</string>
     <string name="ui_percentage">%1$d%%</string>
     <string name="ui_chart_description">Sample chart: 50, 20, 15 and 15 percent.</string>
+    <string name="chart_other_categories">Other</string>
 </resources>
