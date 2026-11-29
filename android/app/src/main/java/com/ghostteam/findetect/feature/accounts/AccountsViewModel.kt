@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.domain.model.AccountCreationError
+import com.ghostteam.findetect.domain.model.AccountBalance
 import com.ghostteam.findetect.domain.model.AppCurrency
 import com.ghostteam.findetect.domain.model.BalanceSummary
 import com.ghostteam.findetect.domain.model.CreateAccountInput
@@ -19,8 +20,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -31,6 +36,7 @@ data class AccountsUiState(
     val currencyReady: Boolean = false,
     val loading: Boolean = true,
     val summary: BalanceSummary? = null,
+    val otherAccounts: List<AccountBalance> = emptyList(),
     val readError: Boolean = false,
     val formOpen: Boolean = false,
     val draft: CreateAccountInput = CreateAccountInput(),
@@ -57,7 +63,7 @@ class AccountsViewModel @Inject constructor(
     private val restoredDraft = CreateAccountInput(
         name = savedState["name"] ?: "",
         currency = savedState["currency"] ?: AppCurrency.RUB.name,
-        initialBalanceText = savedState["balance"] ?: "0",
+        initialBalanceText = savedState.get<String>("balance")?.takeUnless { it == "0" }.orEmpty(),
         iconId = savedState["icon"] ?: "wallet",
         includeInForecast = savedState["forecast"] ?: true,
     )
@@ -72,28 +78,46 @@ class AccountsViewModel @Inject constructor(
         creationRequestId = savedState["creationRequest"],
     ))
     val state = mutableState.asStateFlow()
+    private val currencyFilter = savedState.getStateFlow<String?>("accountsCurrencyFilter", null)
     private val reload = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
             reload.flatMapLatest {
-                settings.currency.flatMapLatest { currency ->
-                    mutableState.update {
-                        it.copy(currency = currency, currencyReady = true, loading = true, readError = false,
-                            summary = it.summary?.takeIf { summary -> summary.currency == currency.name })
-                    }
-                    observeBalances(currency.name).catch { error ->
+                val selection = combine(settings.currency, currencyFilter) { default, filter ->
+                    AppCurrency.entries.firstOrNull { it.name == filter } ?: default
+                }.distinctUntilChanged()
+                val balances = observeBalances.observeAll()
+                    .map<List<AccountBalance>, List<AccountBalance>?> { it }
+                    .catch { error ->
                         if (error is CancellationException) throw error
-                        mutableState.update { it.copy(loading = false, readError = true) }
+                        emit(null)
                     }
-                }.catch { error ->
-                    if (error is CancellationException) throw error
-                    mutableState.update { it.copy(loading = false, readError = true, currencyReady = false) }
+                combine(selection, balances) { currency, accounts -> currency to accounts }
+                    .onStart { mutableState.update { it.copy(loading = true, readError = false) } }
+                    .catch { error ->
+                        if (error is CancellationException) throw error
+                        mutableState.update { it.copy(loading = false, readError = true, currencyReady = false) }
+                    }
+            }.collect { (currency, accounts) ->
+                mutableState.update { previous ->
+                    val visibleAccounts = accounts ?: previous.summary?.let { it.accounts + previous.otherAccounts }
+                    val (primary, other) = visibleAccounts.orEmpty().partition { it.account.currency == currency.name }
+                    previous.copy(
+                        currency = currency,
+                        currencyReady = true,
+                        summary = if (visibleAccounts == null) null else BalanceSummary(currency.name, primary),
+                        otherAccounts = other,
+                        loading = false,
+                        readError = accounts == null,
+                    )
                 }
-            }.collect { summary ->
-                mutableState.update { it.copy(summary = summary, loading = false, readError = false) }
             }
         }
+    }
+
+    fun filterByCurrency(currency: AppCurrency) {
+        savedState["accountsCurrencyFilter"] = currency.name
     }
 
     fun retryRead() { reload.value += 1 }
@@ -163,6 +187,7 @@ class AccountsViewModel @Inject constructor(
                 is CreateAccountResult.Failure -> mutableState.update { it.copy(isSaving = false, saveError = result.error) }
                 is CreateAccountResult.Success -> {
                     val currency = AppCurrency.valueOf(result.account.currency)
+                    if (currencyFilter.value != null) filterByCurrency(currency)
                     savedState["pendingCurrency"] = currency.name
                     savedState["createdAccountId"] = result.account.id
                     mutableState.update { it.copy(formOpen = false, picker = null, isSaving = false,

@@ -100,7 +100,7 @@ fun EditTransactionSheet(
     }
     AddTransactionSheet(state.form, onAmount, onComment, {}, onPicker, onClosePicker, onCategory, onAccount,
         onConfirmAccount, onDate, onCreateAccount, onRetry, onSave, onDismiss,
-        titleResource = if (state.form.isIncome) R.string.transaction_edit_income else R.string.transaction_edit_expense,
+        editTitleResource = if (state.form.isIncome) R.string.transaction_edit_income else R.string.transaction_edit_expense,
         saveEnabled = state.canSave, onDelete = onRequestDelete, deleteEnabled = state.canDelete,
         errorContent = {
             if (state.loadError) {
@@ -122,17 +122,15 @@ fun EditTransactionSheet(
             }
         },
     )
-    if (state.confirmDelete) AlertDialog(
+    if (state.confirmDelete) FinMessageDialog(
         onDismissRequest = onCancelDelete,
-        title = { Text(stringResource(R.string.transaction_delete_title)) },
-        text = { Text(stringResource(R.string.transaction_delete_hint)) },
-        confirmButton = { TextButton(onClick = onDelete, enabled = state.canDelete) {
-            Text(stringResource(R.string.transaction_delete_confirm), color = FinTheme.colors.red)
-        } },
-        dismissButton = { TextButton(onClick = onCancelDelete, enabled = !state.form.saving) {
-            Text(stringResource(R.string.transaction_delete_cancel))
-        } },
-    )
+        title = stringResource(R.string.transaction_delete_title),
+        dismissEnabled = !state.form.saving,
+        actions = {
+            FinMessageAction(stringResource(R.string.transaction_delete_cancel), onCancelDelete, enabled = !state.form.saving)
+            FinMessageAction(stringResource(R.string.transaction_delete_confirm), onDelete, enabled = state.canDelete, color = FinTheme.colors.red)
+        },
+    ) { Text(stringResource(R.string.transaction_delete_hint)) }
 }
 
 @StringRes

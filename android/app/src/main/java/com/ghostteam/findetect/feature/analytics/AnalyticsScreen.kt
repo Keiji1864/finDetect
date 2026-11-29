@@ -12,7 +12,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinLazySubScreen
-import com.ghostteam.findetect.core.designsystem.component.FinNotice
 import com.ghostteam.findetect.core.designsystem.component.FinRow
 import com.ghostteam.findetect.core.designsystem.component.FinSegmentedSwitch
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
@@ -21,9 +20,11 @@ import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.core.util.formatMoney
 import com.ghostteam.findetect.core.util.formatMonth
 import com.ghostteam.findetect.domain.model.AppCurrency
+import com.ghostteam.findetect.domain.model.TransactionsSummary
 import com.ghostteam.findetect.domain.usecase.buildAnalyticsSummary
 import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
 import com.ghostteam.findetect.feature.transaction.transactionsPreviewSummary
+import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
@@ -63,6 +64,7 @@ internal fun AnalyticsScreen(
     val summary = state.summary
     val currency = state.currency?.name
     val transactions = summary?.transactions
+    val empty = !state.loading && !state.error && transactions?.days?.isEmpty() == true
     FinLazySubScreen(stringResource(if (monthDetail) R.string.ui_income else R.string.ui_analytics), onBack) {
         if (!monthDetail) {
             item(key = "type") {
@@ -80,13 +82,12 @@ internal fun AnalyticsScreen(
         if (state.loading || state.error) {
             item(key = "status") { AnalyticsStatus(state, onRetry) }
         }
-        if (request.isIncome && request.today >= request.period.start && request.today <= request.period.end) {
+        if (!empty && request.isIncome && request.today >= request.period.start && request.today <= request.period.end) {
             item(key = "month-note") { IncomePeriodNote(request) }
         }
-        if (transactions != null && transactions.days.isEmpty()) {
+        if (empty) {
             item(key = "empty") {
-                FinNotice(stringResource(if (request.isIncome) R.string.transactions_no_income else R.string.transactions_no_expenses),
-                    text = stringResource(R.string.analytics_empty_hint))
+                AnalyticsEmptyState(request.isIncome, onOpenPeriod)
             }
         }
         if (summary != null && transactions != null && currency != null && transactions.days.isNotEmpty()) {
@@ -166,9 +167,21 @@ private fun IncomeMonthPreview() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 740, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun EmptyAnalyticsPreview() {
-    val data = analyticsPreviewState()
-    val empty = com.ghostteam.findetect.domain.model.TransactionsSummary(java.math.BigDecimal.ZERO.setScale(2), emptyList(), emptyList())
-    val state = data.copy(summary = buildAnalyticsSummary(empty, false, data.request.period.start, data.request.period.end))
+    EmptyAnalyticsPreviewContent(isIncome = false)
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 740)
+@Preview(showBackground = true, widthDp = 320, heightDp = 740, fontScale = 1.4f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EmptyIncomeAnalyticsPreview() {
+    EmptyAnalyticsPreviewContent(isIncome = true)
+}
+
+@Composable
+private fun EmptyAnalyticsPreviewContent(isIncome: Boolean) {
+    val data = analyticsPreviewState(isIncome)
+    val empty = TransactionsSummary(BigDecimal.ZERO, emptyList(), emptyList())
+    val state = data.copy(summary = buildAnalyticsSummary(empty, isIncome, data.request.period.start, data.request.period.end))
     FinDetectTheme { AnalyticsScreen(state, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}) }
 }
 

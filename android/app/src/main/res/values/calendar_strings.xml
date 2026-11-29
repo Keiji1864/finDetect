@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calendar_previous_month">Предыдущий месяц</string>
+    <string name="calendar_next_month">Следующий месяц</string>
+    <string name="calendar_previous_year">Предыдущий год</string>
+    <string name="calendar_next_year">Следующий год</string>
+    <string name="calendar_choose_month">Выберите месяц</string>
+    <string name="calendar_month_range_hint">Выберите первый и последний месяцы периода.</string>
+    <string name="calendar_month_range_end_hint">Выберите второй месяц. Для одного месяца нажмите «Применить».</string>
+    <string name="calendar_select_whole_month">Выбрать месяц целиком: %1$s</string>
+</resources>

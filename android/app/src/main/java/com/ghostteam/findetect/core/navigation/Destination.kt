@@ -35,17 +35,21 @@ sealed class Destination(val route: String) {
         fun createRoute(period: Period) = "income-month/${period.start}/${period.end}"
     }
 
+    data object ChangePassword : Destination("profile/password")
     data object Settings : Destination("settings")
+    data object Forecast : Destination("forecast")
+    data object SettingsIncome : Destination("settings/income")
     data object SettingsAppearance : Destination("settings/appearance")
     data object SettingsCurrency : Destination("settings/currency")
+    data object SettingsCategories : Destination("settings/categories")
     data object SettingsSecurity : Destination("settings/security")
     data object SettingsReminders : Destination("settings/reminders")
     data object SettingsGamification : Destination("settings/gamification")
     data object Login : Destination("login")
     data object Register : Destination("register")
-    data object RecoveryCode : Destination("recovery/code")
-    data object RecoveryPassword : Destination("recovery/password")
+    data object Recovery : Destination("recovery")
     data object Onboarding : Destination("onboarding")
+    data object PinOffer : Destination("onboarding/pin-offer")
     data object OnboardingPin : Destination("onboarding/pin")
     data object Lock : Destination("lock")
 }

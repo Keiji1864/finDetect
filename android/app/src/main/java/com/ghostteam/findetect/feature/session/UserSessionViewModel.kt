@@ -15,8 +15,10 @@ data class UserSessionUiState(val working: Boolean = false, val confirmLogout: B
 
 /** Actions from an obsolete navigation owner cannot act on a later login. */
 @HiltViewModel
-class UserSessionViewModel @Inject constructor(private val auth: AuthRepository, private val owner: SessionIdentity) : ViewModel() {
+class UserSessionViewModel @Inject constructor(private val auth: AuthRepository, private val owner: SessionIdentity,
+    private val scope: com.ghostteam.findetect.data.session.UserDataScope) : ViewModel() {
     private val mutableState = MutableStateFlow(UserSessionUiState())
+    val syncFailed = scope.syncFailed
     val state = mutableState.asStateFlow()
     private fun current() = (auth.state.value as? SessionState.Active)?.identity == owner
 

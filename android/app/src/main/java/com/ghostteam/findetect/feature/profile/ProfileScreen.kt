@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
+import com.ghostteam.findetect.core.designsystem.component.FinMessageAction
+import com.ghostteam.findetect.core.designsystem.component.FinMessageDialog
 import com.ghostteam.findetect.core.designsystem.component.FinRow
 import com.ghostteam.findetect.core.designsystem.component.FinSubScreen
 import com.ghostteam.findetect.core.designsystem.component.FinTextField
@@ -157,18 +157,15 @@ fun ProfileScreen(
             color = FinTheme.colors.red,
         )
     }
-    if (state.confirmDelete) AlertDialog(
+    if (state.confirmDelete) FinMessageDialog(
         onDismissRequest = onDismissDelete,
-        containerColor = FinTheme.colors.paper,
-        title = { Text(stringResource(R.string.ui_delete_account), style = FinTheme.typography.heading, color = FinTheme.colors.navy) },
-        text = { Text(stringResource(R.string.profile_delete_warning), style = FinTheme.typography.body, color = FinTheme.colors.navy) },
-        confirmButton = { TextButton(onClick = onConfirmDelete, enabled = !busy) {
-            Text(stringResource(R.string.ui_delete_account), style = FinTheme.typography.label, color = FinTheme.colors.red)
-        } },
-        dismissButton = { TextButton(onClick = onDismissDelete, enabled = !busy) {
-            Text(stringResource(R.string.account_delete_cancel), style = FinTheme.typography.label, color = FinTheme.colors.navy)
-        } },
-    )
+        title = stringResource(R.string.ui_delete_account),
+        dismissEnabled = !busy,
+        actions = {
+            FinMessageAction(stringResource(R.string.account_delete_cancel), onDismissDelete, enabled = !busy)
+            FinMessageAction(stringResource(R.string.ui_delete_account), onConfirmDelete, enabled = !busy, color = FinTheme.colors.red)
+        },
+    ) { Text(stringResource(R.string.profile_delete_warning)) }
 }
 
 @Composable

@@ -67,10 +67,11 @@ fun PrototypeScreen(
     onSettings: () -> Unit = {},
     onAnalytics: (() -> Unit)? = null,
     showLogo: Boolean = false,
+    headerAction: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(FinTheme.colors.paper).statusBarsPadding()) {
-        MainHeader(title, onSettings, onAnalytics, showLogo)
+        MainHeader(title, onSettings, onAnalytics, showLogo, headerAction)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = rememberLazyListState(),
@@ -97,7 +98,13 @@ fun PrototypeScreen(
 }
 
 @Composable
-private fun MainHeader(@StringRes title: Int, onSettings: () -> Unit, onAnalytics: (() -> Unit)?, showLogo: Boolean) {
+private fun MainHeader(
+    @StringRes title: Int,
+    onSettings: () -> Unit,
+    onAnalytics: (() -> Unit)?,
+    showLogo: Boolean,
+    action: (@Composable () -> Unit)?,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
             .padding(start = FinDimens.screenPadding, end = 12.dp),
@@ -116,6 +123,7 @@ private fun MainHeader(@StringRes title: Int, onSettings: () -> Unit, onAnalytic
             Text(stringResource(title), Modifier.weight(1f), style = FinTheme.typography.title,
                 color = FinTheme.colors.navy, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        action?.invoke()
         IconButton(onClick = { onAnalytics?.invoke() }, enabled = onAnalytics != null, modifier = Modifier.size(40.dp)) {
             Icon(painterResource(R.drawable.ic_chart), stringResource(R.string.ui_analytics), tint = FinTheme.colors.navy,
                 modifier = Modifier.size(FinDimens.iconSize))

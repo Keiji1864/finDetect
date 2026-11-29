@@ -36,7 +36,15 @@ fun AchievementsScreen(state: AchievementsScreenState, onBack: () -> Unit, onRet
             else -> {
                 Text(stringResource(R.string.achievements_count, progress.earnedCount, progress.totalCount),
                     style = FinTheme.typography.sectionTitle, color = FinTheme.colors.navy)
-                progress.achievements.forEach { AchievementCard(it) }
+                val goal = progress.nextStreakGoal()?.code
+                val badges = progress.achievements.sortedBy {
+                    when {
+                        it.earned != null -> 0
+                        it.code == goal -> 1
+                        else -> 2
+                    }
+                }
+                AchievementGrid(badges, goal)
             }
         }
     }

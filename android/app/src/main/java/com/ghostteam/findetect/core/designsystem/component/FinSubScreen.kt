@@ -63,9 +63,10 @@ fun FinLazySubScreen(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    titleMaxLines: Int = 1,
     content: LazyListScope.() -> Unit,
 ) {
-    FinSubScreenFrame(title, onBack, modifier) {
+    FinSubScreenFrame(title, onBack, modifier, titleMaxLines) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = FinDimens.screenPadding, end = FinDimens.screenPadding,
@@ -77,11 +78,12 @@ fun FinLazySubScreen(
 }
 
 @Composable
-private fun FinSubScreenFrame(
+internal fun FinSubScreenFrame(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier,
     titleMaxLines: Int = 1,
+    highlightBack: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -92,7 +94,7 @@ private fun FinSubScreenFrame(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        FinTopBar(title = title, onBack = onBack, titleStyle = FinTheme.typography.title, titleMaxLines = titleMaxLines)
+        FinTopBar(title = title, onBack = onBack, titleStyle = FinTheme.typography.title, titleMaxLines = titleMaxLines, highlightBack = highlightBack)
         content()
     }
 }

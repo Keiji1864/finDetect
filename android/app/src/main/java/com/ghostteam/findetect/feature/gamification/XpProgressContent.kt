@@ -46,7 +46,7 @@ fun XpProgressCard(state: XpProgressUiState, onRetry: () -> Unit, modifier: Modi
 
 /** Shared level/title and XP bar; loading and errors never display a fabricated zero level. */
 @Composable
-fun XpProgressContent(state: XpProgressUiState, onRetry: () -> Unit, modifier: Modifier = Modifier, expanded: Boolean = false) {
+private fun XpProgressContent(state: XpProgressUiState, onRetry: () -> Unit, modifier: Modifier = Modifier, expanded: Boolean = false) {
     val progress = state.progress
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
@@ -91,7 +91,7 @@ fun XpProgressContent(state: XpProgressUiState, onRetry: () -> Unit, modifier: M
 }
 
 @StringRes
-private fun XpTitle.titleRes(): Int = when (this) {
+internal fun XpTitle.titleRes(): Int = when (this) {
     XpTitle.TRAINEE -> R.string.xp_title_trainee
     XpTitle.INVESTIGATOR -> R.string.xp_title_investigator
     XpTitle.SENIOR_INVESTIGATOR -> R.string.xp_title_senior_investigator

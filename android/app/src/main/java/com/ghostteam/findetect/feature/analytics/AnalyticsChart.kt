@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -43,12 +46,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinCard
+import com.ghostteam.findetect.core.designsystem.theme.CategoryChartColor
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import com.ghostteam.findetect.core.designsystem.theme.categoryChartColors
 import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.core.util.currencySymbol
 import com.ghostteam.findetect.core.util.formatAmount
@@ -58,7 +64,6 @@ import com.ghostteam.findetect.domain.model.AnalyticsBucket
 import com.ghostteam.findetect.domain.model.AnalyticsGranularity
 import com.ghostteam.findetect.domain.model.AnalyticsSummary
 import com.ghostteam.findetect.domain.model.Category
-import com.ghostteam.findetect.feature.transaction.categoryColor
 import com.ghostteam.findetect.feature.transaction.localizedName
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -100,7 +105,14 @@ internal fun AnalyticsChart(
     val c = FinTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val categories = if (category != null) listOf(category) else summary.transactions.categories.map { it.category }
-    val colors = if (request.isIncome) listOf(c.green) else categories.map { categoryColor(it.key) }
+    val colors = remember(categories, request.isIncome, c) {
+        if (request.isIncome) {
+            listOf(CategoryChartColor(c.green, outlined = false))
+        } else {
+            val palette = categoryChartColors(categories, c)
+            categories.map { palette.getValue(it.id) }
+        }
+    }
     val values = remember(summary, request.isIncome, category) {
         summary.buckets.map { bucket ->
             when {
@@ -184,8 +196,11 @@ internal fun AnalyticsChart(
                                                     topLeft = corner, topRight = corner,
                                                     bottomLeft = CornerRadius.Zero, bottomRight = CornerRadius.Zero))
                                             }
-                                            drawPath(path, colors[part])
-                                            if (colors[part] == c.cream) drawPath(path, c.line, style = Stroke(1.dp.toPx()))
+                                            val color = colors[part]
+                                            drawPath(path, color.fill)
+                                            if (color.outlined && bottom - top >= 2.dp.toPx()) {
+                                                drawPath(path, c.muted, style = Stroke(1.dp.toPx()))
+                                            }
                                             bottom = top
                                         }
                                     }
@@ -198,12 +213,20 @@ internal fun AnalyticsChart(
                 }
             }
             if (!request.isIncome && category == null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 104.dp).verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     categories.forEachIndexed { index, item ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(colors[index])
-                                .then(if (colors[index] == c.cream) Modifier.border(1.dp, c.line, FinTheme.shapes.round) else Modifier))
-                            Text(item.localizedName(), style = FinTheme.typography.caption, color = c.navy)
+                            val color = colors[index]
+                            Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color.fill)
+                                .then(if (color.outlined) Modifier.border(1.dp, c.muted, FinTheme.shapes.round) else Modifier))
+                            Text(
+                                item.localizedName(), style = FinTheme.typography.caption, color = c.navy,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

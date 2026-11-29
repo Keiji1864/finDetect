@@ -6,7 +6,9 @@
     <string name="achievements_read_error">Не удалось загрузить достижения</string>
     <string name="achievements_game_disabled">Игровые элементы выключены</string>
     <string name="achievements_game_disabled_hint">Достижения и опыт продолжают накапливаться. Они появятся после включения игровых элементов в настройках.</string>
-    <string name="achievement_locked">Закрыто</string>
+    <string name="achievements_view_all">Все</string>
+    <string name="achievement_redacted">ЗАСЕКРЕЧЕНО</string>
+    <string name="achievement_stamp">УЛИКА ПРИНЯТА</string>
     <string name="achievement_earned_on">Получено %1$s</string>
     <string name="achievement_progress">Прогресс: %1$d из %2$d</string>
     <string name="achievement_reward">Награда: %1$d XP</string>

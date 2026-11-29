@@ -1,18 +1,18 @@
 package com.ghostteam.findetect.feature.transaction
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ghostteam.findetect.core.time.LocalDayObserver
 import com.ghostteam.findetect.core.util.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.Clock
-import kotlinx.datetime.DateTimeUnit
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 
 enum class PeriodField { START, END }
 
@@ -23,41 +23,64 @@ data class FinancePeriodState(
     val draftEnd: LocalDate?,
     val open: Boolean = false,
     val selectingEnd: Boolean = false,
-    val custom: Boolean = false,
     val editingField: PeriodField? = null,
 ) {
     val valid: Boolean get() = draftStart != null && draftEnd != null && draftStart <= draftEnd
+    val wholeMonth: Boolean
+        get() = draftStart?.dayOfMonth == 1 && draftEnd == Period.currentMonth(draftStart).end
 }
 
-/** Shared by the two tabs for this app session; a fresh process starts at the current full month. */
+/** Independent expense and income periods. The default income period rolls forward each month. */
 @HiltViewModel
-class FinancePeriodViewModel @Inject constructor(clock: Clock) : ViewModel() {
-    private val initial = Period.currentMonth(clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
-    val selection = FinancePeriodSelection(initial)
+class FinancePeriodViewModel @Inject constructor(days: LocalDayObserver) : ViewModel() {
+    private val today = days.current().date
+    val selection = FinancePeriodSelection(Period.currentMonth(today))
     val state = selection.state
+    val incomeSelection = FinancePeriodSelection(Period.lastSixCalendarMonths(today))
+    private var incomePeriodApplied = false
+
+    init {
+        viewModelScope.launch {
+            days.observe().map { Period.lastSixCalendarMonths(it.date) }.distinctUntilChanged().collect { period ->
+                if (!incomePeriodApplied) incomeSelection.updateDefault(period)
+            }
+        }
+    }
 
     fun open() = selection.open()
-    fun dismiss() = selection.dismiss()
-    fun moveMonth(offset: Int) = selection.moveMonth(offset)
-    fun selectMonth() = selection.selectMonth()
-    fun selectDay(date: LocalDate) = selection.selectDay(date)
-    fun showCustom(custom: Boolean) = selection.showCustom(custom)
-    fun editField(field: PeriodField) = selection.editField(field)
-    fun closeField() = selection.closeField()
-    fun setFieldDate(date: LocalDate) = selection.setFieldDate(date)
-    fun apply() = selection.apply()
+
+    fun dismiss() {
+        selection.dismiss()
+        incomeSelection.dismiss()
+    }
+
+    fun applyIncome() {
+        if (!incomeSelection.state.value.valid) return
+        incomePeriodApplied = true
+        incomeSelection.apply()
+    }
 }
 
 /** Independent calendar draft for a screen; opening it never changes another screen's period. */
 class FinancePeriodSelection(initial: Period) {
-    private val mutableState = MutableStateFlow(FinancePeriodState(initial, initial.start, initial.start, initial.end))
+    private val mutableState = MutableStateFlow(
+        FinancePeriodState(initial, Period.currentMonth(initial.start).start, initial.start, initial.end)
+    )
     val state = mutableState.asStateFlow()
 
-    fun open() = mutableState.update { it.copy(open = true, draftStart = it.selected.start, draftEnd = it.selected.end,
-        visibleMonth = LocalDate(it.selected.start.year, it.selected.start.month, 1),
-        selectingEnd = false, custom = false, editingField = null) }
+    fun open() = open(atEnd = false)
+
+    fun open(atEnd: Boolean) = mutableState.update {
+        val visible = if (atEnd) it.selected.end else it.selected.start
+        it.copy(
+            open = true, draftStart = it.selected.start, draftEnd = it.selected.end,
+            visibleMonth = Period.currentMonth(visible).start, selectingEnd = false, editingField = null,
+        )
+    }
+
+    internal fun updateDefault(period: Period) = mutableState.update { it.copy(selected = period) }
     fun dismiss() = mutableState.update { it.copy(open = false, editingField = null) }
-    fun moveMonth(offset: Int) = mutableState.update { it.copy(visibleMonth = it.visibleMonth.plus(offset, DateTimeUnit.MONTH)) }
+    fun showMonth(month: LocalDate) = mutableState.update { it.copy(visibleMonth = month) }
     fun selectMonth() = mutableState.update {
         val month = Period.currentMonth(it.visibleMonth)
         it.copy(draftStart = month.start, draftEnd = month.end, selectingEnd = false)
@@ -67,13 +90,30 @@ class FinancePeriodSelection(initial: Period) {
             it.copy(draftEnd = date, selectingEnd = false)
         } else it.copy(draftStart = date, draftEnd = null, selectingEnd = true)
     }
-    fun showCustom(custom: Boolean) = mutableState.update { it.copy(custom = custom, editingField = null) }
+
+    /** First tap selects one full month. The second tap extends it in either direction. */
+    fun selectRangeMonth(date: LocalDate) = mutableState.update {
+        val month = Period.currentMonth(date)
+        val start = it.draftStart
+        if (it.selectingEnd && start != null && it.draftEnd != null) {
+            it.copy(
+                draftStart = minOf(start, month.start),
+                draftEnd = maxOf(it.draftEnd, month.end),
+                selectingEnd = false,
+            )
+        } else {
+            it.copy(draftStart = month.start, draftEnd = month.end, selectingEnd = true)
+        }
+    }
     fun editField(field: PeriodField) = mutableState.update { it.copy(editingField = field) }
     fun closeField() = mutableState.update { it.copy(editingField = null) }
     fun setFieldDate(date: LocalDate) = mutableState.update {
+        val month = Period.currentMonth(date).start
         when (it.editingField) {
-            PeriodField.START -> it.copy(draftStart = date, editingField = null, selectingEnd = false)
-            PeriodField.END -> it.copy(draftEnd = date, editingField = null, selectingEnd = false)
+            PeriodField.START -> it.copy(
+                draftStart = date, visibleMonth = month, editingField = null, selectingEnd = it.draftEnd == null,
+            )
+            PeriodField.END -> it.copy(draftEnd = date, visibleMonth = month, editingField = null, selectingEnd = false)
             null -> it
         }
     }

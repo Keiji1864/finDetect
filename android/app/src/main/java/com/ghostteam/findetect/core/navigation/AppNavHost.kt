@@ -3,11 +3,8 @@ package com.ghostteam.findetect.core.navigation
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +15,10 @@ import androidx.navigation.navArgument
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import com.ghostteam.findetect.core.designsystem.theme.FinDimens
+import com.ghostteam.findetect.core.designsystem.component.FinMessageAction
+import com.ghostteam.findetect.core.designsystem.component.FinMessageDialog
+import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.SessionState
 import com.ghostteam.findetect.domain.model.OnboardingStep
@@ -28,13 +29,16 @@ import com.ghostteam.findetect.feature.analytics.AnalyticsRoute
 import com.ghostteam.findetect.feature.analytics.CategoryDetailRoute
 import com.ghostteam.findetect.feature.expenses.ExpensesRoute
 import com.ghostteam.findetect.feature.home.HomeRoute
+import com.ghostteam.findetect.feature.forecast.*
 import com.ghostteam.findetect.feature.incomes.IncomeRoute
-import com.ghostteam.findetect.feature.onboarding.OnboardingIncomeScreen
+import com.ghostteam.findetect.feature.settings.IncomeScheduleRoute
 import com.ghostteam.findetect.feature.onboarding.OnboardingPinScreen
 import com.ghostteam.findetect.feature.profile.ProfileRoute
+import com.ghostteam.findetect.feature.password.ChangePasswordRoute
 import com.ghostteam.findetect.feature.streak.StreakRoute
 import com.ghostteam.findetect.feature.achievements.AchievementsRoute
 import com.ghostteam.findetect.feature.settings.AppearanceSettingsScreen
+import com.ghostteam.findetect.feature.settings.CategorySettingsScreen
 import com.ghostteam.findetect.feature.settings.CurrencySettingsScreen
 import com.ghostteam.findetect.feature.settings.GamificationSettingsScreen
 import com.ghostteam.findetect.feature.settings.RemindersSettingsScreen
@@ -65,10 +69,12 @@ fun AppNavHost(
     onExit: () -> Unit = {},
 ) {
     val sessionUi by sessionModel.state.collectAsStateWithLifecycle()
+    val forecastModel: ForecastViewModel = hiltViewModel()
     val start = remember(session.identity) {
         when (session.onboarding) {
             OnboardingStep.INCOME -> Destination.Onboarding.route
-            OnboardingStep.PIN -> Destination.OnboardingPin.route
+            OnboardingStep.PIN_OFFER -> Destination.PinOffer.route
+            OnboardingStep.PIN_FIRST, OnboardingStep.PIN, OnboardingStep.OPTIONAL_PIN -> Destination.OnboardingPin.route
             OnboardingStep.DONE -> Destination.Home.route
         }
     }
@@ -103,6 +109,15 @@ fun AppNavHost(
             launchSingleTop = true
         }
     }
+    fun advance(step: OnboardingStep, destination: Destination) {
+        sessionModel.advance(step) {
+            controller.navigate(destination.route) {
+                popUpTo(controller.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
     val openSettings = { open(Destination.Settings) }
 
     /** Иконка графика в шапке: тип по умолчанию зависит от вкладки-источника. */
@@ -152,7 +167,7 @@ fun AppNavHost(
         containerColor = FinTheme.colors.paper,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
-            SnackbarHost(transactionSnackbar)
+            FinSnackbarHost(transactionSnackbar, Modifier.padding(horizontal = FinDimens.screenPadding))
         },
         bottomBar = {
             if (showBottomBar) {
@@ -169,49 +184,57 @@ fun AppNavHost(
         },
     ) { padding ->
         NavHost(controller, start, Modifier.padding(padding)) {
+            composable(Destination.ChangePassword.route) { ChangePasswordRoute(onBack = back) }
             composable(Destination.Onboarding.route) {
-                OnboardingIncomeScreen(
+                IncomeScheduleRoute(
+                    onboarding = true,
+                    advancing = sessionUi.working,
                     onBack = onExit,
-                    onContinue = { date, repeat ->
-                        sessionModel.saveIncome(date, repeat) {
-                            open(Destination.OnboardingPin)
-                        }
-                    },
-                    onSkip = {
-                        sessionModel.advance(OnboardingStep.PIN) {
-                            open(Destination.OnboardingPin)
-                        }
-                    },
+                    onSaved = { advance(OnboardingStep.DONE, Destination.Home) },
                 )
+            }
+
+            composable(Destination.PinOffer.route) {
+                val later = { advance(OnboardingStep.DONE, Destination.Home) }
+                FinMessageDialog(
+                    onDismissRequest = later,
+                    title = stringResource(R.string.pin_offer_title),
+                    actions = {
+                        FinMessageAction(stringResource(R.string.pin_offer_later), later)
+                        FinMessageAction(
+                            stringResource(R.string.pin_enable),
+                            onClick = { advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin) },
+                        )
+                    },
+                ) { Text(stringResource(R.string.ui_pin_hint)) }
             }
 
             composable(Destination.OnboardingPin.route) {
                 OnboardingPinScreen(
                     onBack = {
-                        sessionModel.advance(OnboardingStep.INCOME) {
-                            controller.navigate(Destination.Onboarding.route) {
-                                popUpTo(controller.graph.id) {
-                                    inclusive = true
-                                }
-                            }
+                        if (session.onboarding == OnboardingStep.OPTIONAL_PIN) {
+                            advance(OnboardingStep.DONE, Destination.Home)
+                        } else {
+                            onExit()
                         }
                     },
                     onDone = {
-                        sessionModel.advance(OnboardingStep.DONE) {
-                            controller.navigate(Destination.Home.route) {
-                                popUpTo(controller.graph.id) {
-                                    inclusive = true
-                                }
-                                launchSingleTop = true
-                            }
+                        if (session.onboarding == OnboardingStep.PIN_FIRST) {
+                            advance(OnboardingStep.INCOME, Destination.Onboarding)
+                        } else {
+                            advance(OnboardingStep.DONE, Destination.Home)
                         }
                     },
                 )
             }
 
             composable(Destination.Home.route) {
+                val forecast by forecastModel.state.collectAsStateWithLifecycle()
                 HomeRoute(
                     userName = session.user.name,
+                    forecast = forecast,
+                    onOpenForecast = { open(Destination.Forecast) },
+                    onRetryForecast = forecastModel::retry,
                     onAddTransaction = {
                         openTransaction(AddTransactionMode.Switchable)
                     },
@@ -232,7 +255,7 @@ fun AppNavHost(
             }
 
             composable(Destination.Streak.route) {
-                StreakRoute(onBack = back)
+                StreakRoute(onBack = back, onOpenAchievements = { open(Destination.Achievements) })
             }
 
             composable(Destination.Achievements.route) {
@@ -256,8 +279,8 @@ fun AppNavHost(
 
             composable(Destination.Incomes.route) {
                 IncomeRoute(
-                    period = financePeriod.selected,
-                    onOpenPeriod = financePeriodViewModel::open,
+                    periodSelection = financePeriodViewModel.incomeSelection,
+                    onApplyPeriod = financePeriodViewModel::applyIncome,
                     onAddTransaction = {
                         openTransaction(AddTransactionMode.Income)
                     },
@@ -276,6 +299,12 @@ fun AppNavHost(
                         openAnalytics(false)
                     },
                 )
+            }
+
+            composable(Destination.Forecast.route) {
+                val state by forecastModel.state.collectAsStateWithLifecycle()
+                ForecastScreen(state, back, forecastModel::retry, { open(Destination.SettingsIncome) },
+                    { open(Destination.Accounts) }, forecastModel::save)
             }
 
             composable(
@@ -355,6 +384,7 @@ fun AppNavHost(
                 val settings by settingsViewModel.state.collectAsStateWithLifecycle()
 
                 ProfileRoute(
+                    onChangePassword = { open(Destination.ChangePassword) },
                     gameElementsEnabled = settings.settings?.gameElementsEnabled == true,
                     onBack = back,
                     onLogout = {
@@ -367,11 +397,15 @@ fun AppNavHost(
             composable(Destination.Settings.route) {
                 SettingsScreen(
                     onBack = back,
+                    onOpenIncome = { open(Destination.SettingsIncome) },
                     onOpenAppearance = {
                         open(Destination.SettingsAppearance)
                     },
                     onOpenCurrency = {
                         open(Destination.SettingsCurrency)
+                    },
+                    onOpenCategories = {
+                        open(Destination.SettingsCategories)
                     },
                     onOpenSecurity = {
                         open(Destination.SettingsSecurity)
@@ -385,12 +419,20 @@ fun AppNavHost(
                 )
             }
 
+            composable(Destination.SettingsIncome.route) {
+                IncomeScheduleRoute(onBack = back, onSaved = back)
+            }
+
             composable(Destination.SettingsAppearance.route) {
                 AppearanceSettingsScreen(onBack = back)
             }
 
             composable(Destination.SettingsCurrency.route) {
                 CurrencySettingsScreen(onBack = back)
+            }
+
+            composable(Destination.SettingsCategories.route) {
+                CategorySettingsScreen(onBack = back)
             }
 
             composable(Destination.SettingsSecurity.route) {
@@ -431,61 +473,17 @@ fun AppNavHost(
     }
 
     if (sessionUi.confirmLogout) {
-        AlertDialog(
+        FinMessageDialog(
             onDismissRequest = sessionModel::dismissLogout,
-            containerColor = FinTheme.colors.paper,
-            title = {
-                Text(
-                    stringResource(R.string.session_logout_title),
-                    style = FinTheme.typography.heading,
-                    color = FinTheme.colors.navy,
+            title = stringResource(R.string.session_logout_title),
+            actions = {
+                FinMessageAction(stringResource(R.string.session_stay), sessionModel::dismissLogout)
+                FinMessageAction(
+                    stringResource(R.string.ui_sign_out),
+                    onClick = { sessionModel.logout(confirmed = true) },
+                    color = FinTheme.colors.red,
                 )
             },
-            text = {
-                Text(
-                    stringResource(R.string.session_logout_pending),
-                    style = FinTheme.typography.body,
-                    color = FinTheme.colors.navy,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        sessionModel.logout(confirmed = true)
-                    },
-                ) {
-                    Text(
-                        stringResource(R.string.ui_sign_out),
-                        color = FinTheme.colors.red,
-                        style = FinTheme.typography.label,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = sessionModel::dismissLogout) {
-                    Text(
-                        stringResource(R.string.session_stay),
-                        color = FinTheme.colors.navy,
-                        style = FinTheme.typography.label,
-                    )
-                }
-            },
-        )
+        ) { Text(stringResource(R.string.session_logout_pending)) }
     }
-    if (financePeriod.open) FinancePeriodSheet(financePeriodViewModel)
-    EditTransactionRoute(editTransactionViewModel, transactionSnackbar)
-    val sessionError = stringResource(R.string.session_action_error)
-    LaunchedEffect(sessionUi.error) { if (sessionUi.error) transactionSnackbar.showSnackbar(sessionError) }
-    if (sessionUi.confirmLogout) AlertDialog(
-        onDismissRequest = sessionModel::dismissLogout,
-        containerColor = FinTheme.colors.paper,
-        title = { Text(stringResource(R.string.session_logout_title), style = FinTheme.typography.heading, color = FinTheme.colors.navy) },
-        text = { Text(stringResource(R.string.session_logout_pending), style = FinTheme.typography.body, color = FinTheme.colors.navy) },
-        confirmButton = { TextButton(onClick = { sessionModel.logout(confirmed = true) }) {
-            Text(stringResource(R.string.ui_sign_out), color = FinTheme.colors.red, style = FinTheme.typography.label)
-        } },
-        dismissButton = { TextButton(onClick = sessionModel::dismissLogout) {
-            Text(stringResource(R.string.session_stay), color = FinTheme.colors.navy, style = FinTheme.typography.label)
-        } },
-    )
 }
