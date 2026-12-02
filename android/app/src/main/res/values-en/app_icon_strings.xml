@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon_title">App icon</string>
+    <string name="app_icon_default">Default</string>
+    <string name="app_icon_monogram">FD Monogram</string>
+    <string name="app_icon_financial_detective">Financial Detective</string>
+    <string name="app_icon_money_trail">Money Trail</string>
+    <string name="app_icon_night_detective">Night Detective</string>
+    <string name="app_icon_launcher_hint">The new icon may take a moment to appear. If the shortcut disappears from your home screen, add it again from the app list.</string>
+    <string name="app_icon_change_error">Couldn’t change the app icon. Try again.</string>
+</resources>

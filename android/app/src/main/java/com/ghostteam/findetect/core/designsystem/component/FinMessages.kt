@@ -101,27 +101,25 @@ internal fun FinMessageAction(
     }
 }
 
-/** Плашка сохраняет очередь SnackbarHostState и поддерживает свайп, если разрешено закрытие. */
+/** Плашка сохраняет очередь SnackbarHostState. withDismissAction разрешает закрыть её нажатием или свайпом. */
 @Composable
 internal fun FinSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { message ->
+        val dismiss = if (message.visuals.withDismissAction) message::dismiss else null
         val content: @Composable () -> Unit = {
             val colors = FinTheme.colors
-            FinSnackbarMessage(message.visuals.message) {
+            FinSnackbarMessage(message.visuals.message, onDismiss = dismiss) {
                 message.visuals.actionLabel?.let { label ->
                     FinMessageAction(label, message::performAction, color = colors.yellow)
                 }
-                if (message.visuals.withDismissAction) {
-                    FinMessageAction(stringResource(R.string.ui_close), message::dismiss, color = colors.white)
-                }
             }
         }
-        if (message.visuals.withDismissAction) {
+        if (dismiss != null) {
             SwipeToDismissBox(
                 state = rememberSwipeToDismissBoxState(),
                 backgroundContent = {},
                 modifier = Modifier.clipToBounds(),
-                onDismiss = { message.dismiss() },
+                onDismiss = { dismiss() },
             ) { content() }
         } else {
             content()
@@ -130,9 +128,13 @@ internal fun FinSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modi
 }
 
 @Composable
-private fun FinSnackbarMessage(message: String, actions: @Composable RowScope.() -> Unit) {
+private fun FinSnackbarMessage(message: String, onDismiss: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
     val colors = FinTheme.colors
-    FinCard(background = colors.navy) {
+    FinCard(
+        modifier = if (onDismiss != null) Modifier.widthIn(max = 288.dp) else Modifier,
+        onClick = onDismiss,
+        background = colors.navy,
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
@@ -166,8 +168,6 @@ private fun FinMessageDialogPreview() {
 @Composable
 private fun FinSnackbarMessagePreview() {
     FinDetectTheme {
-        FinSnackbarMessage(stringResource(R.string.transaction_saved)) {
-            FinMessageAction(stringResource(R.string.ui_close), {}, color = FinTheme.colors.yellow)
-        }
+        FinSnackbarMessage(stringResource(R.string.sync_temporarily_unavailable), onDismiss = {}) {}
     }
 }

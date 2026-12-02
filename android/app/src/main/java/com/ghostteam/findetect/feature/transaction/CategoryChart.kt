@@ -54,11 +54,11 @@ internal data class ChartCategoryGroup(val members: List<CategoryTotal>, val isO
     fun label() = if (isOther) stringResource(R.string.chart_other_categories) else members.single().category.localizedName()
 }
 
-internal fun chartCategoryGroups(categories: List<CategoryTotal>): List<ChartCategoryGroup> {
+internal fun chartCategoryGroups(categories: List<CategoryTotal>, individualLimit: Int = 4): List<ChartCategoryGroup> {
     val ranked = categories.sortedWith(compareByDescending<CategoryTotal> { it.amount }.thenBy { it.category.id })
     return buildList {
-        ranked.take(4).forEach { add(ChartCategoryGroup(listOf(it), isOther = false)) }
-        if (ranked.size > 4) add(ChartCategoryGroup(ranked.drop(4), isOther = true))
+        ranked.take(individualLimit).forEach { add(ChartCategoryGroup(listOf(it), isOther = false)) }
+        if (ranked.size > individualLimit) add(ChartCategoryGroup(ranked.drop(individualLimit), isOther = true))
     }
 }
 

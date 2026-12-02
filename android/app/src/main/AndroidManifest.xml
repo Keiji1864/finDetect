@@ -35,12 +35,78 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.FinDetect"
             android:windowSoftInputMode="adjustResize"
-            tools:ignore="LockedOrientationActivity">
+            tools:ignore="LockedOrientationActivity" />
+
+        <!-- Keep these launcher component names in sync with ApplicationIcon. -->
+        <activity-alias
+            android:name=".MainActivityLauncherDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityLauncherMonogram"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_monogram"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_monogram"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityLauncherFinancialDetective"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_financial_detective"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_financial_detective"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityLauncherMoneyTrail"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_money_trail"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_money_trail"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityLauncherNightDetective"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_night_detective"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_night_detective"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>

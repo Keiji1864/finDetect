@@ -51,6 +51,7 @@ fun AppearanceSettingsScreen(onBack: () -> Unit = {}) {
             value = languages[language.ordinal],
             onClick = { sheet = AppearanceSheet.Language },
         )
+        ApplicationIconSettings()
         FinCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.ui_preview), style = FinTheme.typography.label, color = FinTheme.colors.navy)

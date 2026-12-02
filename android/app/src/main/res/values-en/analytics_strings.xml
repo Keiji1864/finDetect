@@ -34,4 +34,10 @@
     <string name="analytics_partial_label">%1$s*</string>
     <string name="analytics_partial_month_hint">* Month in progress or only partly selected.</string>
     <string name="analytics_open_month_hint">Tap a month to see its income.</string>
+    <string name="analytics_preset_week">Week</string>
+    <string name="analytics_preset_month">Month</string>
+    <string name="analytics_preset_six_months">6 mo.</string>
+    <string name="analytics_preset_year">Year</string>
+    <string name="analytics_date_short">%2$s %1$d</string>
+    <string name="analytics_date_with_year">%1$s %2$d</string>
 </resources>

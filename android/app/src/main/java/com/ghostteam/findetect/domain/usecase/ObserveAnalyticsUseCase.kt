@@ -30,7 +30,7 @@ class ObserveAnalyticsUseCase @Inject constructor(private val observeSummary: Ob
         .flowOn(Dispatchers.Default)
 }
 
-/** Income always uses calendar months; expense weeks start on Monday. Money stays decimal. */
+/** Short ranges use days for both types; intermediate expense weeks start on Monday. */
 internal fun buildAnalyticsSummary(
     summary: TransactionsSummary,
     isIncome: Boolean,
@@ -40,8 +40,8 @@ internal fun buildAnalyticsSummary(
     require(start <= end)
     val days = start.daysUntil(end) + 1
     val granularity = when {
-        isIncome -> AnalyticsGranularity.MONTH
         days <= 31 -> AnalyticsGranularity.DAY
+        isIncome -> AnalyticsGranularity.MONTH
         days <= 92 -> AnalyticsGranularity.WEEK
         else -> AnalyticsGranularity.MONTH
     }

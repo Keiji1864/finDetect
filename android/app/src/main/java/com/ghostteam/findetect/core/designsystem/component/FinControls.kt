@@ -112,14 +112,16 @@ fun FinRadio(
 /**
  * Переключатель между равными сегментами (DESIGN.md 5.15).
  * [slideIndicator] перемещает общий фон к выбранному сегменту.
+ * [compact] уменьшает высоту переключателя для пресетов периода.
  */
 @Composable
 fun <T> FinSegmentedSwitch(
     options: List<Pair<T, String>>,
-    selected: T,
+    selected: T?,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     slideIndicator: Boolean = false,
+    compact: Boolean = false,
 ) {
     val c = FinTheme.colors
     val segmentGap = 4.dp
@@ -151,21 +153,21 @@ fun <T> FinSegmentedSwitch(
         modifier = modifier
             .fillMaxWidth()
             .clip(FinTheme.shapes.r12)
-            .background(c.paper)
-            .border(FinDimens.borderWidth, c.line, FinTheme.shapes.r12)
+            .background(if (compact) c.line.copy(alpha = 0.45f) else c.paper)
+            .then(if (compact) Modifier else Modifier.border(FinDimens.borderWidth, c.line, FinTheme.shapes.r12))
             .padding(segmentGap)
             .then(indicator),
         horizontalArrangement = Arrangement.spacedBy(segmentGap),
         verticalAlignment = if (slideIndicator) Alignment.CenterVertically else Alignment.Top,
     ) {
         options.forEach { (key, title) ->
-            Segment(title, active = key == selected, paintBackground = !slideIndicator) { onSelect(key) }
+            Segment(title, active = key == selected, paintBackground = !slideIndicator, compact = compact) { onSelect(key) }
         }
     }
 }
 
 @Composable
-private fun RowScope.Segment(title: String, active: Boolean, paintBackground: Boolean, onClick: () -> Unit) {
+private fun RowScope.Segment(title: String, active: Boolean, paintBackground: Boolean, compact: Boolean, onClick: () -> Unit) {
     val c = FinTheme.colors
     val background = if (paintBackground) {
         val color by animateColorAsState(
@@ -181,12 +183,12 @@ private fun RowScope.Segment(title: String, active: Boolean, paintBackground: Bo
             .clip(FinTheme.shapes.segment)
             .then(background)
             .selectable(selected = active, role = Role.Tab, onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = if (compact) 6.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = title,
-            style = FinTheme.typography.label,
+            style = if (compact) FinTheme.typography.caption else FinTheme.typography.label,
             color = textColor,
             textAlign = TextAlign.Center,
         )
@@ -204,6 +206,7 @@ private fun SlidingSegmentedSwitchPreview() {
             selected = isIncome,
             onSelect = { isIncome = it },
             slideIndicator = true,
+            compact = true,
         )
     }
 }

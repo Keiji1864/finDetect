@@ -34,4 +34,10 @@
     <string name="analytics_partial_label">%1$s*</string>
     <string name="analytics_partial_month_hint">* Месяц ещё не завершён или выбран частично.</string>
     <string name="analytics_open_month_hint">Нажмите на месяц, чтобы посмотреть его поступления.</string>
+    <string name="analytics_preset_week">Неделя</string>
+    <string name="analytics_preset_month">Месяц</string>
+    <string name="analytics_preset_six_months">6 мес.</string>
+    <string name="analytics_preset_year">Год</string>
+    <string name="analytics_date_short">%1$d %2$s</string>
+    <string name="analytics_date_with_year">%1$s %2$d</string>
 </resources>
