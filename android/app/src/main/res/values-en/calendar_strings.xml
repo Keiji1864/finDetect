@@ -8,4 +8,18 @@
     <string name="calendar_month_range_hint">Choose the first and last months of the period.</string>
     <string name="calendar_month_range_end_hint">Choose a second month. To use a single month, tap Apply.</string>
     <string name="calendar_select_whole_month">Select the whole month: %1$s</string>
+    <string-array name="calendar_short_months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
 </resources>

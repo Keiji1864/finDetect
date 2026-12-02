@@ -10,12 +10,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -98,18 +101,30 @@ internal fun FinMessageAction(
     }
 }
 
-/** Плашка уведомления сохраняет очередь и действия стандартного SnackbarHostState. */
+/** Плашка сохраняет очередь SnackbarHostState и поддерживает свайп, если разрешено закрытие. */
 @Composable
 internal fun FinSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { message ->
-        val colors = FinTheme.colors
-        FinSnackbarMessage(message.visuals.message) {
-            message.visuals.actionLabel?.let { label ->
-                FinMessageAction(label, message::performAction, color = colors.yellow)
+        val content: @Composable () -> Unit = {
+            val colors = FinTheme.colors
+            FinSnackbarMessage(message.visuals.message) {
+                message.visuals.actionLabel?.let { label ->
+                    FinMessageAction(label, message::performAction, color = colors.yellow)
+                }
+                if (message.visuals.withDismissAction) {
+                    FinMessageAction(stringResource(R.string.ui_close), message::dismiss, color = colors.white)
+                }
             }
-            if (message.visuals.withDismissAction) {
-                FinMessageAction(stringResource(R.string.ui_close), message::dismiss, color = colors.white)
-            }
+        }
+        if (message.visuals.withDismissAction) {
+            SwipeToDismissBox(
+                state = rememberSwipeToDismissBoxState(),
+                backgroundContent = {},
+                modifier = Modifier.clipToBounds(),
+                onDismiss = { message.dismiss() },
+            ) { content() }
+        } else {
+            content()
         }
     }
 }

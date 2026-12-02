@@ -2,6 +2,7 @@ package com.ghostteam.findetect.feature.transaction
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -105,8 +106,16 @@ fun AddTransactionSheet(
         FinBottomSheet(sheetState = sheetState, onDismiss = {
             if (!saving) { if (state.picker != null) onClosePicker() else onDismiss() }
         }) {
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val sizeTransition = if (page == null && state.mode == AddTransactionMode.Switchable) {
+                Modifier.animateContentSize()
+            } else {
+                Modifier
+            }
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).imePadding()
+                    .then(sizeTransition).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 when (page) {
                     TransactionPicker.CATEGORY -> {
                         SheetTitle(R.string.ui_category)
@@ -150,7 +159,10 @@ fun AddTransactionSheet(
                         if (state.mode == AddTransactionMode.Switchable) {
                             FinSegmentedSwitch(
                                 options = listOf(false to stringResource(R.string.ui_expenses), true to stringResource(R.string.ui_income)),
-                                selected = state.isIncome, onSelect = { if (!saving) onType(it) })
+                                selected = state.isIncome,
+                                onSelect = { if (!saving) onType(it) },
+                                slideIndicator = true,
+                            )
                         } else SheetTitle(editTitleResource ?: if (state.isIncome) R.string.ui_add_income_title else R.string.ui_add_expense_title)
                         val amountColor = if (isEditing && state.isIncome) FinTheme.colors.green else FinTheme.colors.navy
                         TransactionAmountField(state, onAmount, amountColor)
