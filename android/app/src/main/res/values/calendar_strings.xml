@@ -8,4 +8,18 @@
     <string name="calendar_month_range_hint">Выберите первый и последний месяцы периода.</string>
     <string name="calendar_month_range_end_hint">Выберите второй месяц. Для одного месяца нажмите «Применить».</string>
     <string name="calendar_select_whole_month">Выбрать месяц целиком: %1$s</string>
+    <string-array name="calendar_short_months">
+        <item>Янв</item>
+        <item>Февр</item>
+        <item>Март</item>
+        <item>Апр</item>
+        <item>Май</item>
+        <item>Июнь</item>
+        <item>Июль</item>
+        <item>Авг</item>
+        <item>Сент</item>
+        <item>Окт</item>
+        <item>Ноя</item>
+        <item>Дек</item>
+    </string-array>
 </resources>

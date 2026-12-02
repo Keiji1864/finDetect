@@ -10,12 +10,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -98,26 +101,40 @@ internal fun FinMessageAction(
     }
 }
 
-/** Плашка уведомления сохраняет очередь и действия стандартного SnackbarHostState. */
+/** Плашка сохраняет очередь SnackbarHostState. withDismissAction разрешает закрыть её нажатием или свайпом. */
 @Composable
 internal fun FinSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { message ->
-        val colors = FinTheme.colors
-        FinSnackbarMessage(message.visuals.message) {
-            message.visuals.actionLabel?.let { label ->
-                FinMessageAction(label, message::performAction, color = colors.yellow)
+        val dismiss = if (message.visuals.withDismissAction) message::dismiss else null
+        val content: @Composable () -> Unit = {
+            val colors = FinTheme.colors
+            FinSnackbarMessage(message.visuals.message, onDismiss = dismiss) {
+                message.visuals.actionLabel?.let { label ->
+                    FinMessageAction(label, message::performAction, color = colors.yellow)
+                }
             }
-            if (message.visuals.withDismissAction) {
-                FinMessageAction(stringResource(R.string.ui_close), message::dismiss, color = colors.white)
-            }
+        }
+        if (dismiss != null) {
+            SwipeToDismissBox(
+                state = rememberSwipeToDismissBoxState(),
+                backgroundContent = {},
+                modifier = Modifier.clipToBounds(),
+                onDismiss = { dismiss() },
+            ) { content() }
+        } else {
+            content()
         }
     }
 }
 
 @Composable
-private fun FinSnackbarMessage(message: String, actions: @Composable RowScope.() -> Unit) {
+private fun FinSnackbarMessage(message: String, onDismiss: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
     val colors = FinTheme.colors
-    FinCard(background = colors.navy) {
+    FinCard(
+        modifier = if (onDismiss != null) Modifier.widthIn(max = 288.dp) else Modifier,
+        onClick = onDismiss,
+        background = colors.navy,
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
@@ -151,8 +168,6 @@ private fun FinMessageDialogPreview() {
 @Composable
 private fun FinSnackbarMessagePreview() {
     FinDetectTheme {
-        FinSnackbarMessage(stringResource(R.string.transaction_saved)) {
-            FinMessageAction(stringResource(R.string.ui_close), {}, color = FinTheme.colors.yellow)
-        }
+        FinSnackbarMessage(stringResource(R.string.sync_temporarily_unavailable), onDismiss = {}) {}
     }
 }

@@ -84,7 +84,7 @@ fun AppNavHost(
     val syncMessage = stringResource(R.string.sync_temporarily_unavailable)
 
     LaunchedEffect(syncFailed) {
-        if (syncFailed) transactionSnackbar.showSnackbar(syncMessage)
+        if (syncFailed) transactionSnackbar.showSnackbar(syncMessage, withDismissAction = true)
     }
 
     val financePeriodViewModel: FinancePeriodViewModel = hiltViewModel()

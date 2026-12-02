@@ -120,6 +120,17 @@ class AnalyticsViewModel @Inject constructor(
 
     fun selectType(income: Boolean) { savedState["analyticsIncome"] = income }
 
+    internal fun selectPreset(preset: AnalyticsPreset) {
+        val selected = preset.period(environment.value.today)
+        if (isIncome.value) {
+            incomePeriod.updateDefault(selected)
+            savedState.writePeriod("income", selected)
+        } else {
+            expensePeriod.updateDefault(selected)
+            savedState.writePeriod("expense", selected)
+        }
+    }
+
     fun applyPeriod() {
         val selection = if (isIncome.value) incomePeriod else expensePeriod
         selection.apply()

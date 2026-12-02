@@ -1,18 +1,23 @@
 package com.ghostteam.findetect.feature.analytics
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.core.designsystem.component.FinCard
 import com.ghostteam.findetect.core.designsystem.component.FinLazySubScreen
 import com.ghostteam.findetect.core.designsystem.component.FinNotice
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
+import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.TransactionsDay
 import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
@@ -63,8 +68,14 @@ internal fun CategoryDetailScreen(
         }
         if (category != null && summary != null && currency != null) {
             item(key = "share") {
-                Text(stringResource(if (data.request.isIncome) R.string.ui_share_of_income else R.string.ui_share_of_expense,
-                    categoryTotal?.percentage ?: 0), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+                FinCard(background = FinTheme.colors.cream) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+                        Text(stringResource(if (data.request.isIncome) R.string.ui_share_of_income else R.string.ui_share_of_expense,
+                            categoryTotal?.percentage ?: 0), style = FinTheme.typography.label, color = FinTheme.colors.navy)
+                        Text(periodLabel(data.request.period, LocalConfiguration.current.locales[0]),
+                            style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+                    }
+                }
             }
             if (data.request.isIncome && data.request.today >= data.request.period.start && data.request.today <= data.request.period.end) {
                 item(key = "month-note") { IncomePeriodNote(data.request) }
@@ -74,10 +85,7 @@ internal fun CategoryDetailScreen(
                     FinNotice(stringResource(R.string.analytics_category_empty), text = stringResource(R.string.analytics_empty_hint))
                 }
             } else {
-                if (!data.request.isIncome || summary.buckets.size > 1) {
-                    item(key = "chart") { AnalyticsChart(summary, data.request, currency, category = category) }
-                }
-                analyticsHistory(history, onEditTransaction)
+                analyticsHistory(history, onEditTransaction, groupByDay = false)
             }
         } else if (summary != null && !data.loading && !data.error) {
             item(key = "missing-category") { FinNotice(stringResource(R.string.analytics_category_missing)) }

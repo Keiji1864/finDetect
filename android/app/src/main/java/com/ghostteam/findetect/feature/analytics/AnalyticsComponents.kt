@@ -37,18 +37,24 @@ import com.ghostteam.findetect.domain.model.CategoryTotal
 import com.ghostteam.findetect.domain.model.TransactionsDay
 import com.ghostteam.findetect.feature.transaction.localizedName
 import java.math.BigDecimal
+import java.util.Locale
 
 @Composable
 internal fun PeriodSummary(total: BigDecimal?, currency: String?, period: Period, onChipClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    val label = if (period == Period.currentMonth(period.start)) period.start.formatMonth(locale)
-        else stringResource(R.string.transactions_period_range, period.start.formatDate(locale), period.end.formatDate(locale))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FinPeriodChip(label, onClick = onChipClick)
+        FinPeriodChip(periodLabel(period, locale), onClick = onChipClick)
         if (total != null && currency != null) {
             Text(formatMoney(total, currency, locale), style = FinTheme.typography.balance, color = FinTheme.colors.navy)
         }
     }
+}
+
+@Composable
+internal fun periodLabel(period: Period, locale: Locale): String = when {
+    period == Period.currentMonth(period.start) -> period.start.formatMonth(locale)
+    period.start == period.end -> period.start.formatDate(locale)
+    else -> stringResource(R.string.transactions_period_range, period.start.formatDate(locale), period.end.formatDate(locale))
 }
 
 @Composable
@@ -76,7 +82,7 @@ internal fun IncomePeriodNote(request: AnalyticsRequest) {
 @Composable
 internal fun AnalyticsCategoryRow(total: CategoryTotal, currency: String, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    FinRow(title = total.category.localizedName(), subtitle = stringResource(R.string.ui_percentage, total.percentage),
+    FinRow(title = total.category.localizedName(),
         leading = {
             FinIconTile { Icon(painterResource(financeIcon(total.category.iconId).drawableResource), null,
                 tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp)) }
@@ -86,21 +92,29 @@ internal fun AnalyticsCategoryRow(total: CategoryTotal, currency: String, onClic
         onClick = onClick)
 }
 
-internal fun LazyListScope.analyticsHistory(days: List<TransactionsDay>, onEditTransaction: (String) -> Unit) {
-    item(key = "history-title") {
-        Text(stringResource(R.string.analytics_history), style = FinTheme.typography.sectionTitle, color = FinTheme.colors.navy)
+internal fun LazyListScope.analyticsHistory(
+    days: List<TransactionsDay>,
+    onEditTransaction: (String) -> Unit,
+    groupByDay: Boolean = true,
+) {
+    if (groupByDay) {
+        item(key = "history-title") {
+            Text(stringResource(R.string.analytics_history), style = FinTheme.typography.sectionTitle, color = FinTheme.colors.navy)
+        }
     }
     days.forEach { day ->
-        item(key = "day-${day.date}") {
-            Text(day.date.formatDate(LocalConfiguration.current.locales[0]),
-                style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+        if (groupByDay) {
+            item(key = "day-${day.date}") {
+                Text(day.date.formatDate(LocalConfiguration.current.locales[0]),
+                    style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+            }
         }
         items(day.transactions, key = { "transaction-${it.transaction.id}" }) { details ->
             val locale = LocalConfiguration.current.locales[0]
             val categoryName = details.category.localizedName()
             val comment = details.transaction.comment?.takeIf { it.isNotBlank() }
             FinRow(title = comment ?: categoryName,
-                subtitle = categoryName.takeIf { comment != null },
+                subtitle = if (groupByDay) categoryName.takeIf { comment != null } else day.date.formatDate(locale),
                 leading = {
                     FinIconTile { Icon(painterResource(financeIcon(details.category.iconId).drawableResource), null,
                         tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp)) }

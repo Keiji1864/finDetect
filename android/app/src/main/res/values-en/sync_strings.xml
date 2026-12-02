@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_temporarily_unavailable">Showing data from this device. Sync will resume when the server is reachable.</string>
+    <string name="sync_temporarily_unavailable">Can’t reach the server. Your data is available offline.</string>
 </resources>
