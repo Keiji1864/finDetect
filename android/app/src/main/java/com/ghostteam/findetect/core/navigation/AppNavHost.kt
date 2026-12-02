@@ -16,8 +16,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
-import com.ghostteam.findetect.core.designsystem.component.FinMessageAction
-import com.ghostteam.findetect.core.designsystem.component.FinMessageDialog
+import com.ghostteam.findetect.core.designsystem.component.FinAlertDialog
 import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.SessionState
@@ -52,6 +51,7 @@ import com.ghostteam.findetect.feature.transaction.EditTransactionViewModel
 import com.ghostteam.findetect.feature.transaction.FinancePeriodViewModel
 import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
 import java.util.UUID
+import com.ghostteam.findetect.feature.onboarding.PinOfferDialog
 
 /** Нижняя навигация показывается только на четырёх главных вкладках */
 private val mainRoutes = setOf(
@@ -73,8 +73,8 @@ fun AppNavHost(
     val start = remember(session.identity) {
         when (session.onboarding) {
             OnboardingStep.INCOME -> Destination.Onboarding.route
-            OnboardingStep.PIN_OFFER -> Destination.PinOffer.route
-            OnboardingStep.PIN_FIRST, OnboardingStep.PIN, OnboardingStep.OPTIONAL_PIN -> Destination.OnboardingPin.route
+            OnboardingStep.PIN_OFFER, OnboardingStep.PIN_FIRST -> Destination.PinOffer.route
+            OnboardingStep.PIN, OnboardingStep.OPTIONAL_PIN -> Destination.OnboardingPin.route
             OnboardingStep.DONE -> Destination.Home.route
         }
     }
@@ -201,18 +201,24 @@ fun AppNavHost(
             }
 
             composable(Destination.PinOffer.route) {
-                val later = { advance(OnboardingStep.DONE, Destination.Home) }
-                FinMessageDialog(
-                    onDismissRequest = later,
-                    title = stringResource(R.string.pin_offer_title),
-                    actions = {
-                        FinMessageAction(stringResource(R.string.pin_offer_later), later)
-                        FinMessageAction(
-                            stringResource(R.string.pin_enable),
-                            onClick = { advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin) },
-                        )
+                // PIN_FIRST — сразу после регистрации: «Позже» ведёт к настройке дохода, а не на главную.
+                val registration = session.onboarding == OnboardingStep.PIN_FIRST
+                PinOfferDialog(
+                    onLater = {
+                        if (registration) advance(OnboardingStep.INCOME, Destination.Onboarding)
+                        else advance(OnboardingStep.DONE, Destination.Home)
                     },
-                ) { Text(stringResource(R.string.ui_pin_hint)) }
+                    onEnable = {
+                        if (registration) {
+                            controller.navigate(Destination.OnboardingPin.route) {
+                                popUpTo(controller.graph.id) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin)
+                        }
+                    },
+                )
             }
 
             composable(Destination.OnboardingPin.route) {
@@ -479,17 +485,13 @@ fun AppNavHost(
     }
 
     if (sessionUi.confirmLogout) {
-        FinMessageDialog(
-            onDismissRequest = sessionModel::dismissLogout,
+        FinAlertDialog(
             title = stringResource(R.string.session_logout_title),
-            actions = {
-                FinMessageAction(stringResource(R.string.session_stay), sessionModel::dismissLogout)
-                FinMessageAction(
-                    stringResource(R.string.ui_sign_out),
-                    onClick = { sessionModel.logout(confirmed = true) },
-                    color = FinTheme.colors.red,
-                )
-            },
-        ) { Text(stringResource(R.string.session_logout_pending)) }
+            text = stringResource(R.string.session_logout_pending),
+            dismissText = stringResource(R.string.session_stay),
+            confirmText = stringResource(R.string.ui_sign_out),
+            onDismiss = sessionModel::dismissLogout,
+            onConfirm = { sessionModel.logout(confirmed = true) },
+        )
     }
 }

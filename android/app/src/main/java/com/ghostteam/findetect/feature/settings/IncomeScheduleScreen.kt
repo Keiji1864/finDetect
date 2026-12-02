@@ -64,7 +64,9 @@ internal fun IncomeScheduleRoute(
     val today by viewModel.today.collectAsStateWithLifecycle()
     val title = stringResource(if (onboarding) R.string.ui_onboarding_income_title else R.string.income_schedule_title)
     val busy = state.saving || advancing
+    val skip: () -> Unit = { viewModel.saveIncome(null, null, onSaved) }
     BackHandler(enabled = busy) {}
+    BackHandler(enabled = onboarding) {}
     val settings = state.settings
     if (settings == null) {
         FinSubScreen(title, onBack) { SettingsStatus(state, viewModel::retryRead) }
@@ -114,10 +116,10 @@ private fun IncomeScheduleForm(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = FinDimens.screenPadding),
+                .padding(start = if (onboarding) FinDimens.screenPadding else 12.dp, end = FinDimens.screenPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
+            if (!onboarding) Box(
                 modifier = Modifier.size(40.dp).clickable(enabled = !busy, onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {

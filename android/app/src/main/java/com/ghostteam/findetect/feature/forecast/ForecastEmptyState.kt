@@ -75,25 +75,6 @@ private fun ForecastSetupIllustration(@DrawableRes icon: Int) {
     }
 }
 
-/** Пояснение в карточке рекомендации при короткой истории расходов. */
-@Composable
-internal fun ForecastHistoryEmptyContent() {
-    val colors = FinTheme.colors
-    val type = FinTheme.typography
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(FinSpacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FinIconTile(background = colors.white) {
-            Icon(painterResource(R.drawable.ic_expenses), null, Modifier.size(FinDimens.iconSize), tint = colors.navy)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
-            Text(stringResource(R.string.forecast_empty_history), style = type.label, color = colors.navy)
-            Text(stringResource(R.string.forecast_empty_history_hint), style = type.caption, color = colors.navy)
-        }
-    }
-}
-
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.4f, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable

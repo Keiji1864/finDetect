@@ -25,6 +25,8 @@ import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 
 /**
  * Каркас экрана второго уровня: стрелка "назад" и название (Title 28 Bold, как в Figma v2),
@@ -37,6 +39,7 @@ fun FinSubScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     titleMaxLines: Int = 1,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FinSubScreenFrame(title, onBack, modifier, titleMaxLines) {
@@ -54,7 +57,26 @@ fun FinSubScreen(
             verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
             content = content,
         )
+        // Главное действие прижато к низу экрана и не уезжает при прокрутке (Figma: Spacer + Button/Primary).
+        if (bottom != null) Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = FinDimens.screenPadding, end = FinDimens.screenPadding, bottom = FinDimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
+            content = bottom,
+        )
     }
+}
+
+/** Подсказка под заголовком экрана (Figma: Inter 14/22, muted, отступ слева 3). */
+@Composable
+fun FinScreenHint(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier.padding(start = 3.dp, bottom = 4.dp),
+        style = FinTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 22.sp),
+        color = FinTheme.colors.muted,
+    )
 }
 
 /** Secondary screen with lazily composed history and the standard app bar and insets. */

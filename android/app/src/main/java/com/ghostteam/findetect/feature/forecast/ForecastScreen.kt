@@ -19,6 +19,9 @@ import com.ghostteam.findetect.core.util.formatMoney
 import com.ghostteam.findetect.domain.model.*
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
+import androidx.compose.ui.unit.dp
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 
 @Composable
 internal fun SpendingForecast.money(value: BigDecimal) =
@@ -49,38 +52,45 @@ internal fun ForecastScreen(
         val f = state.result
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = FinDimens.screenPadding, vertical = FinDimens.blockGap),
+                .padding(start = FinDimens.screenPadding, top = FinDimens.blockGap, end = FinDimens.screenPadding, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
         ) {
             when {
                 f == null -> ForecastReadStatus(state, retry)
                 f.status != ForecastStatus.READY -> ForecastSetupEmptyState(f.status, editIncome, accounts)
                 else -> {
-                    ForecastTimeline(f)
+                    ForecastDaysCaption(f)
                     ForecastRecommendation(f)
-                    ForecastBudgetBreakdown(f)
+                    ForecastLimit(f)
                     key(f.currency, f.income) { ForecastPlanFields(f, save) }
+                    ForecastExplanation(f)
                 }
             }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 840)
+private fun history(today: LocalDate, days: Int, amount: String) = (1..days).map {
+    ForecastExpense(today.minus(it, DateTimeUnit.DAY), "food", CategoryNames("Еда", "Food"), BigDecimal(amount))
+}
+
+/** Макет Figma «Прогноз до дохода · как рассчитано»: 30 150 ₽ на счетах, 8 дней, 6 дней истории по 3 700 ₽. */
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Preview(showBackground = true, widthDp = 360, heightDp = 740, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ForecastPreview() {
+    val today = LocalDate(2026, 10, 19)
     val forecast = calculateForecast(
         currency = AppCurrency.RUB,
-        today = LocalDate(2026, 11, 22),
-        schedule = IncomeSchedule(LocalDate(2026, 11, 30), IncomeRepeat.ONCE),
-        balance = BigDecimal("69937"),
+        today = today,
+        schedule = IncomeSchedule(LocalDate(2026, 10, 27), IncomeRepeat.ONCE),
+        balance = BigDecimal("30150"),
         accounts = 2,
-        expenses = emptyList(),
+        expenses = history(today, 6, "3700"),
         zeroDays = emptyList(),
-        plan = ForecastPlan(BigDecimal("50000"), BigDecimal("8000"), BigDecimal("775")),
-        spentToday = BigDecimal("300"),
-        spentFromSelectedToday = BigDecimal("300"),
+        plan = ForecastPlan(savings = BigDecimal("5000"), payments = BigDecimal("8000")),
+        spentToday = BigDecimal.ZERO,
+        spentFromSelectedToday = BigDecimal.ZERO,
     )
     FinDetectTheme { ForecastScreen(ForecastState(forecast), {}, {}, {}, {}, { _, _ -> }) }
 }
@@ -96,23 +106,24 @@ private fun ForecastShortfallPreview() {
         accounts = 2,
         expenses = emptyList(),
         zeroDays = emptyList(),
-        plan = ForecastPlan(savings = BigDecimal("5000"), manualDaily = BigDecimal("3700")),
+        plan = ForecastPlan(savings = BigDecimal("30000"), payments = BigDecimal("8000"), manualDaily = BigDecimal("3700")),
         spentToday = BigDecimal.ZERO,
         spentFromSelectedToday = BigDecimal.ZERO,
     )
     FinDetectTheme { ForecastScreen(ForecastState(forecast), {}, {}, {}, {}, { _, _ -> }) }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 740)
+/** Макет Figma «Прогноз до дохода»: истории мало, поля пустые. */
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Preview(showBackground = true, widthDp = 320, heightDp = 740, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ForecastEmptyHistoryPreview() {
     val forecast = calculateForecast(
         currency = AppCurrency.RUB,
-        today = LocalDate(2026, 11, 22),
-        schedule = IncomeSchedule(LocalDate(2026, 11, 30), IncomeRepeat.ONCE),
-        balance = BigDecimal("15000"),
-        accounts = 1,
+        today = LocalDate(2026, 10, 19),
+        schedule = IncomeSchedule(LocalDate(2026, 10, 27), IncomeRepeat.ONCE),
+        balance = BigDecimal("30150"),
+        accounts = 2,
         expenses = emptyList(),
         zeroDays = emptyList(),
         plan = ForecastPlan(),

@@ -68,4 +68,12 @@
     <string name="forecast_period_less">Recorded transactions totalled %1$s less</string>
     <string name="forecast_period_equal">Recorded transaction totals were the same</string>
     <string name="forecast_periods">%1$s to %2$s compared with %3$s to %4$s.</string>
+    <string name="forecast_days_caption">Days until payday: %1$d · %2$s</string>
+    <string name="forecast_recommended_per_day">Recommended per day</string>
+    <string name="forecast_explain_manual">Your daily plan is %1$s.</string>
+    <string name="forecast_explain_balance">You have %1$s in the selected accounts.</string>
+    <string name="forecast_explain_savings">Keeping %1$s for payday.</string>
+    <string name="forecast_explain_payments">Upcoming bills: %1$s. Reduce the bills amount after paying one.</string>
+    <string name="forecast_explain_spendable">%1$s left to spend. Days until payday: %2$s.</string>
+    <string name="forecast_explain_limit">%1$s left to spend. Days until payday: %2$s. Full-day ceiling: %3$s.</string>
 </resources>

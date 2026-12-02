@@ -34,8 +34,9 @@
     <string name="pin_storage_error">Не удалось открыть защищённое хранилище. Повторите попытку. Если ошибка сохраняется, восстановление доступа пока недоступно.</string>
     <string name="pin_save_error">Не удалось сохранить PIN-код. Повторите попытку.</string>
     <string name="pin_dots_description">Введено цифр: %1$d из 4</string>
-    <string name="pin_security_about">PIN запрашивается при запуске и после 30 секунд в фоне. Для смены или отключения нужен действующий PIN.</string>
+    <string name="pin_security_about">PIN-код запрашивается при каждом запуске приложения. Для изменения или отключения PIN-кода потребуется ввести текущий код.</string>
     <string name="pin_already_enabled">PIN-код уже настроен на этом устройстве</string>
-    <string name="pin_offer_title">Защитить приложение PIN-кодом?</string>
+    <string name="pin_offer_title">Настроить PIN-код?</string>
+    <string name="pin_offer_message">Защитите приложение с помощью 4-значного PIN-кода. Он будет храниться только на этом устройстве.</string>
     <string name="pin_offer_later">Позже</string>
 </resources>
