@@ -65,10 +65,11 @@ internal fun ForecastPlanFields(f: SpendingForecast, save: suspend (SpendingFore
 
 @Composable
 private fun ForecastAmountField(label: Int, hint: Int, value: String, change: (String) -> Unit,
-    currency: String, invalid: Boolean, busy: Boolean) {
+                                currency: String, invalid: Boolean, busy: Boolean) {
     FinTextField(label = stringResource(label), value = value, onValueChange = change,
         placeholder = stringResource(hint), enabled = !busy,
         errorText = if (invalid) stringResource(R.string.forecast_amount_error) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        trailing = { Text(currency, style = FinTheme.typography.label) })
+        trailingOnValueLine = true,
+        trailing = { Text(currency, style = FinTheme.typography.body, color = FinTheme.colors.muted) })
 }

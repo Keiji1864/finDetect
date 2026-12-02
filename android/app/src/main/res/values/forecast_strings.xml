@@ -40,7 +40,6 @@
     <string name="forecast_explain_action">Как рассчитано</string>
     <string name="forecast_show">Развернуть</string>
     <string name="forecast_hide">Свернуть</string>
-    <string name="forecast_usual">По вашим записям за %2$d дн. обычные траты — %1$s в день.</string>
     <string name="forecast_payments_update">После оплаты уменьшите сумму в поле обязательных платежей.</string>
     <string name="forecast_limit_explanation">Предел на весь день учитывает покупки, уже сделанные сегодня с выбранных счетов, и ограничен доступной суммой на оставшиеся дни.</string>
     <string name="forecast_today_explanation">Сегодняшние расходы уже входят в дневной план. Остаток к доходу учитывает только предстоящие траты.</string>
@@ -70,4 +69,13 @@
     <string name="forecast_period_less">Сумма записанных операций снизилась на %1$s</string>
     <string name="forecast_period_equal">Суммы записанных операций совпадают</string>
     <string name="forecast_periods">Период %1$s — %2$s в сравнении с %3$s — %4$s.</string>
+    <string name="forecast_usual">По вашим записям за %2$s дн. обычные траты — %1$s в день.</string>
+    <string name="forecast_days_caption">Дней до дохода: %1$d · %2$s</string>
+    <string name="forecast_recommended_per_day">Рекомендуем на день</string>
+    <string name="forecast_explain_manual">Ваш план на день — %1$s.</string>
+    <string name="forecast_explain_balance">На выбранных счетах сейчас %1$s.</string>
+    <string name="forecast_explain_savings">Оставляем к доходу %1$s.</string>
+    <string name="forecast_explain_payments">Предстоящие платежи — %1$s. После оплаты уменьшите сумму в поле платежей.</string>
+    <string name="forecast_explain_spendable">На расходы осталось %1$s. Дней до дохода: %2$s.</string>
+    <string name="forecast_explain_limit">На расходы осталось %1$s. Дней до дохода: %2$s. Предел на полный день — %3$s.</string>
 </resources>

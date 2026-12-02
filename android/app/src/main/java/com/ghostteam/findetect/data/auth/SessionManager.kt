@@ -183,8 +183,6 @@ class SessionManager @Inject constructor(
         val step = when {
             fromLogin && previousStep == OnboardingStep.DONE &&
                 scope.pin.status.value == PinStatus.DISABLED -> OnboardingStep.PIN_OFFER
-            previousStep == OnboardingStep.INCOME &&
-                scope.pin.status.value == PinStatus.DISABLED -> OnboardingStep.PIN_FIRST
             else -> previousStep
         }
         users.saveOnboarding(user.id, step)
