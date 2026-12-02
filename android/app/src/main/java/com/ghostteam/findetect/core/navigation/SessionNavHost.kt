@@ -8,24 +8,38 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.*
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.security.AppLockManager
+import com.ghostteam.findetect.core.security.AppLockState
 import com.ghostteam.findetect.domain.model.*
 import com.ghostteam.findetect.feature.login.LoginScreen
 import com.ghostteam.findetect.feature.register.RegisterScreen
 import com.ghostteam.findetect.feature.recovery.RecoveryRoute
 import com.ghostteam.findetect.feature.security.AppLockHost
 import com.ghostteam.findetect.feature.session.*
+import com.ghostteam.findetect.feature.startup.StartupSplash
 
 /** The outer back stack owns every user ViewModel and is removed completely on session changes. */
 @Composable
-fun SessionNavHost(lock: AppLockManager, homeRequest: Int, notificationOwner: SessionIdentity?, onExit: () -> Unit,
-    viewModel: SessionViewModel = hiltViewModel()) {
+internal fun SessionNavHost(
+    lock: AppLockManager,
+    homeRequest: Int,
+    notificationOwner: SessionIdentity?,
+    launcherRequest: LauncherActionRequest?,
+    onBindLauncherRequest: (String, String) -> Unit,
+    onLauncherRequestHandled: (String) -> Unit,
+    showStartupSplash: Boolean,
+    onStartupFinished: () -> Unit,
+    onExit: () -> Unit,
+    viewModel: SessionViewModel = hiltViewModel(),
+) {
     val session by viewModel.state.collectAsStateWithLifecycle()
     val root = rememberNavController()
     val destination = when (val current = session) {
@@ -39,24 +53,72 @@ fun SessionNavHost(lock: AppLockManager, homeRequest: Int, notificationOwner: Se
     LaunchedEffect((session as? SessionState.Active)?.identity) {
         if (session is SessionState.Active) viewModel.refreshUser()
     }
-    NavHost(root, "loading") {
-        composable("loading") { SessionLoading() }
-        composable("auth") {
-            if (destination == "auth") {
-                AuthNavHost(session, viewModel::retry)
-            } else SessionLoading()
+    val activeSessionId = (session as? SessionState.Active)?.identity?.sessionId
+    val restoringSession = session == SessionState.Restoring
+    LaunchedEffect(launcherRequest, activeSessionId, restoringSession) {
+        val request = launcherRequest ?: return@LaunchedEffect
+        if (restoringSession) return@LaunchedEffect
+        if (request.sessionId == null && activeSessionId != null) {
+            onBindLauncherRequest(request.id, activeSessionId)
+        } else if (request.sessionId != null && request.sessionId != activeSessionId) {
+            onLauncherRequestHandled(request.id)
         }
-        composable("user/{sessionId}") { entry ->
-            val active = (session as? SessionState.Active)?.takeIf {
-                it.identity == (viewModel.state.value as? SessionState.Active)?.identity
+    }
+    val currentLauncherRequest by rememberUpdatedState(launcherRequest)
+    val startupVisible by rememberUpdatedState(showStartupSplash)
+    Box(Modifier.fillMaxSize()) {
+        NavHost(
+            root,
+            "loading",
+            modifier = if (showStartupSplash) Modifier.clearAndSetSemantics {} else Modifier,
+        ) {
+            composable("loading") { SessionLoading() }
+            composable("auth") {
+                if (destination == "auth") {
+                    AuthNavHost(session, viewModel::retry)
+                } else SessionLoading()
             }
-            if (active != null && entry.arguments?.getString("sessionId") == active.identity.sessionId) {
-                val userModel: UserSessionViewModel = hiltViewModel(entry)
-                AppLockHost(lock, active.identity.sessionId, onExit, userModel::reauthenticate) {
-                    AppNavHost(active, userModel, homeRequest = if (notificationOwner == active.identity) homeRequest else 0,
-                        onExit = onExit)
+            composable("user/{sessionId}") { entry ->
+                val active = (session as? SessionState.Active)?.takeIf {
+                    it.identity == (viewModel.state.value as? SessionState.Active)?.identity
                 }
-            } else SessionLoading()
+                if (active != null && entry.arguments?.getString("sessionId") == active.identity.sessionId) {
+                    val userModel: UserSessionViewModel = hiltViewModel(entry)
+                    AppLockHost(lock, active.identity.sessionId, onExit, userModel::reauthenticate) {
+                        if (startupVisible && active.onboarding in listOf(OnboardingStep.PIN_OFFER, OnboardingStep.PIN_FIRST)) {
+                            // The onboarding PIN offer is a separate dialog window.
+                            Box(Modifier.fillMaxSize().background(FinTheme.colors.paper))
+                        } else {
+                            val access = lock.state.value
+                            val request = currentLauncherRequest?.takeIf {
+                                it.sessionId == active.identity.sessionId && access.sessionId == it.sessionId &&
+                                    access.lock == AppLockState.UNLOCKED
+                            }
+                            AppNavHost(
+                                active,
+                                userModel,
+                                homeRequest = if (notificationOwner == active.identity) homeRequest else 0,
+                                launcherRequest = request,
+                                onLauncherRequestHandled = onLauncherRequestHandled,
+                                onExit = onExit,
+                            )
+                        }
+                    }
+                } else SessionLoading()
+            }
+        }
+        if (showStartupSplash) {
+            val entry by root.currentBackStackEntryAsState()
+            val entryState = entry?.lifecycle?.currentStateFlow?.collectAsStateWithLifecycle()?.value
+            val access by lock.state.collectAsStateWithLifecycle()
+            val nextScreenReady = !restoringSession && entryState == Lifecycle.State.RESUMED &&
+                if (activeSessionId == null) {
+                    entry?.destination?.route == "auth"
+                } else {
+                    entry?.arguments?.getString("sessionId") == activeSessionId &&
+                        access.sessionId == activeSessionId && access.lock != AppLockState.LOADING
+                }
+            StartupSplash(ready = nextScreenReady, onFinished = onStartupFinished, onExit = onExit)
         }
     }
 }

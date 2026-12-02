@@ -50,7 +50,12 @@ class AppLockManager @Inject constructor(private val users: UserDataScopes) {
     }
 
     fun onActivityCreated(restored: Boolean) {
-        if (!restored) { accessGranted = false; updateState() }
+        if (!restored) requireUnlock()
+    }
+
+    fun requireUnlock() {
+        accessGranted = false
+        updateState()
     }
     fun onForeground() {
         backgroundedAt?.let { if (SystemClock.elapsedRealtime() - it > 30_000) accessGranted = false }
