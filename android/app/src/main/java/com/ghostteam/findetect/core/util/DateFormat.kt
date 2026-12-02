@@ -19,3 +19,6 @@ fun LocalDate.formatNumericDate(locale: Locale = Locale.getDefault()): String =
 
 fun LocalDate.formatMonth(locale: Locale = Locale.getDefault()): String =
     SimpleDateFormat("LLLL yyyy", locale).format(calendar().time)
+
+fun LocalDate.formatDayMonth(locale: Locale = Locale.getDefault()): String =
+    SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMM"), locale).format(calendar().time)

@@ -110,7 +110,7 @@ private fun MainHeader(
                     painter = painterResource(R.drawable.ic_findetective),
                     contentDescription = stringResource(R.string.app_name),
                     tint = FinTheme.colors.navy,
-                    modifier = Modifier.size(width = 104.dp, height = 22.dp),
+                    modifier = Modifier.size(width = 124.dp, height = 26.dp),
                 )
             }
         } else {

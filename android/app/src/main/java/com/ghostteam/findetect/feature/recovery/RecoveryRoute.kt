@@ -24,6 +24,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.PasswordFailure
 import com.ghostteam.findetect.domain.model.PasswordField
 import com.ghostteam.findetect.domain.model.PasswordFieldError
+import com.ghostteam.findetect.core.designsystem.component.FinScreenHint
 
 /** All three steps share one back-stack entry; no password, code or grant becomes a route argument. */
 @Composable
@@ -52,12 +53,17 @@ fun RecoveryRoute(initialEmail: String, onBack: () -> Unit, onOpenLogin: (String
 /** The email step uses the same fields, buttons and spacing as the rest of authentication. */
 @Composable
 fun RecoveryEmailScreen(state: RecoveryUiState = RecoveryUiState(), onBack: () -> Unit = {},
-    onEdit: (PasswordField, String) -> Unit = { _, _ -> }, onSend: () -> Unit = {}) {
+                        onEdit: (PasswordField, String) -> Unit = { _, _ -> }, onSend: () -> Unit = {}) {
     val focus = LocalFocusManager.current
     val submit: () -> Unit = { if (!state.requestBlocked) { focus.clearFocus(); onSend() } }
     FinSubScreen(title = stringResource(R.string.recovery_email_title), titleMaxLines = 2,
-        onBack = { if (!state.working) onBack() }) {
-        Text(stringResource(R.string.recovery_email_hint), style = FinTheme.typography.body, color = FinTheme.colors.muted)
+        onBack = { if (!state.working) onBack() },
+        bottom = {
+            FinButton(text = if (state.resendSeconds > 0) stringResource(R.string.recovery_send_wait, state.resendSeconds)
+            else stringResource(R.string.recovery_send_code), onClick = submit,
+                enabled = !state.requestBlocked, loading = state.working)
+        }) {
+        FinScreenHint(stringResource(R.string.recovery_email_hint))
         FinTextField(label = stringResource(R.string.ui_login_email_label), value = state.email,
             onValueChange = { onEdit(PasswordField.EMAIL, it) }, enabled = !state.working,
             placeholder = stringResource(R.string.ui_login_email_placeholder),
@@ -67,9 +73,6 @@ fun RecoveryEmailScreen(state: RecoveryUiState = RecoveryUiState(), onBack: () -
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }))
         RecoveryFeedback(state)
-        FinButton(text = if (state.resendSeconds > 0) stringResource(R.string.recovery_send_wait, state.resendSeconds)
-            else stringResource(R.string.recovery_send_code), onClick = submit,
-            enabled = !state.requestBlocked, loading = state.working)
     }
 }
 

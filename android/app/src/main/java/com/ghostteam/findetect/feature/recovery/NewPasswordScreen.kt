@@ -19,6 +19,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.PasswordField
 import com.ghostteam.findetect.feature.password.passwordFieldText
+import com.ghostteam.findetect.core.designsystem.component.FinScreenHint
 
 /** The server grant authorizes only saving a new password. A confirmed save opens ordinary sign-in. */
 @Composable
@@ -34,8 +35,19 @@ fun NewPasswordScreen(
     val submit: () -> Unit = { if (!state.completeBlocked) { focus.clearFocus(); onDone() } }
     val editable = !state.working && !state.restartRequired && !state.outcomeUnknown
     FinSubScreen(title = stringResource(R.string.ui_recovery_password_title), titleMaxLines = 2,
-        onBack = { if (!state.working) onBack() }) {
-        Text(stringResource(R.string.ui_recovery_password_hint), style = FinTheme.typography.body, color = FinTheme.colors.muted)
+        onBack = { if (!state.working) onBack() },
+        bottom = {
+            if (state.outcomeUnknown) {
+                FinButton(stringResource(R.string.auth_go_to_login), onOpenLogin, enabled = !state.working)
+            } else if (!state.restartRequired) {
+                FinButton(if (state.completeRetrySeconds > 0) stringResource(R.string.recovery_save_wait, state.completeRetrySeconds)
+                else stringResource(R.string.recovery_save_password), submit, enabled = !state.completeBlocked, loading = state.working)
+            }
+            if (state.restartRequired || state.outcomeUnknown) {
+                FinButton(stringResource(R.string.recovery_restart), onRestart, enabled = !state.working, style = FinButtonStyle.Secondary)
+            }
+        }) {
+        FinScreenHint(stringResource(R.string.ui_recovery_password_hint))
         if (!state.restartRequired && !state.outcomeUnknown) {
             Text(stringResource(R.string.recovery_grant_remaining, state.grantSeconds / 60, state.grantSeconds % 60),
                 style = FinTheme.typography.caption, color = FinTheme.colors.muted)
@@ -52,15 +64,6 @@ fun NewPasswordScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }))
         RecoveryFeedback(state)
-        if (state.outcomeUnknown) {
-            FinButton(stringResource(R.string.auth_go_to_login), onOpenLogin, enabled = !state.working)
-        } else if (!state.restartRequired) {
-            FinButton(if (state.completeRetrySeconds > 0) stringResource(R.string.recovery_save_wait, state.completeRetrySeconds)
-                else stringResource(R.string.recovery_save_password), submit, enabled = !state.completeBlocked, loading = state.working)
-        }
-        if (state.restartRequired || state.outcomeUnknown) {
-            FinButton(stringResource(R.string.recovery_restart), onRestart, enabled = !state.working, style = FinButtonStyle.Secondary)
-        }
     }
 }
 

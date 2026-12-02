@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -103,6 +102,13 @@ fun PinUnlockScreen(onExit: () -> Unit, onReauthenticate: () -> Unit = {},
     PinUnlockContent(state, viewModel::digit, viewModel::delete, onReauthenticate)
 }
 
+// Раскладка из Figma (фрейм 195:1270, 412×915): «Spacer top» 298 и «Filler» 190 делят свободную высоту
+// пропорционально — на 412×915 всё стоит ровно как в макете, на других экранах пропорции сохраняются.
+private const val PinTopSpacerWeight = 298f
+private const val PinFillerWeight = 190f
+private val PinKeyHeight = 64.dp
+private val PinUnlockMinHeight = 500.dp
+
 @Composable
 private fun PinUnlockContent(
     state: PinUiState,
@@ -114,34 +120,36 @@ private fun PinUnlockContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(FinTheme.colors.paper)
         .statusBarsPadding().navigationBarsPadding()) {
         val viewport = maxHeight
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .height(viewport.coerceAtLeast(470.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Icon(painterResource(R.drawable.ic_findetective), stringResource(R.string.app_name),
-                modifier = Modifier.padding(start = 4.dp, top = 12.dp).size(width = 104.dp, height = 22.dp),
-                tint = FinTheme.colors.navy)
-            Spacer(Modifier.weight(0.36f))
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text(stringResource(R.string.pin_enter_to_unlock), style = FinTheme.typography.heading,
-                    color = FinTheme.colors.navy)
-                PinDots(state.filled)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .height(viewport.coerceAtLeast(PinUnlockMinHeight)).padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().weight(PinTopSpacerWeight)) {
+                Icon(painterResource(R.drawable.ic_findetective), stringResource(R.string.app_name),
+                    modifier = Modifier.padding(start = 8.dp, top = 10.dp).size(width = 141.dp, height = 30.dp),
+                    tint = FinTheme.colors.navy)
+            }
+            Text(stringResource(R.string.pin_enter_to_unlock), Modifier.fillMaxWidth(),
+                style = FinTheme.typography.heading, color = FinTheme.colors.navy, textAlign = TextAlign.Center)
+            PinDots(state.filled, Modifier.padding(vertical = 16.dp))
+            Column(Modifier.fillMaxWidth().weight(PinFillerWeight), horizontalAlignment = Alignment.CenterHorizontally) {
                 PinFeedback(state)
             }
-            Spacer(Modifier.weight(0.64f))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("123", "456", "789", "<0>").forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { key ->
                             when (key) {
-                                '<' -> PinKey(Modifier.weight(1f), true, onReauthenticate, compact = true, action = true) {
+                                '<' -> PinKey(Modifier.weight(1f), true, onReauthenticate, action = true, height = PinKeyHeight) {
                                     Icon(painterResource(R.drawable.ic_pin_exit), stringResource(R.string.session_sign_in_again),
                                         modifier = Modifier.size(24.dp), tint = FinTheme.colors.navy)
                                 }
-                                '>' -> PinKey(Modifier.weight(1f), enabled, onDelete, compact = true, action = true) {
+                                '>' -> PinKey(Modifier.weight(1f), enabled, onDelete, action = true, height = PinKeyHeight) {
                                     Icon(painterResource(R.drawable.ic_pin_backspace), stringResource(R.string.ui_pin_delete),
                                         modifier = Modifier.size(24.dp), tint = FinTheme.colors.navy)
                                 }
-                                else -> PinKey(Modifier.weight(1f), enabled, { onDigit(key) }, compact = true) {
+                                else -> PinKey(Modifier.weight(1f), enabled, { onDigit(key) }, height = PinKeyHeight) {
                                     Text(key.toString(), style = FinTheme.typography.pinDigit, color = FinTheme.colors.navy)
                                 }
                             }
