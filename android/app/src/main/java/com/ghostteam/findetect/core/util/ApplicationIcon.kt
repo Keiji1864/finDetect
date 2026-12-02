@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.ghostteam.findetect.MainActivity
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.core.navigation.LauncherShortcuts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,12 +45,18 @@ internal enum class ApplicationIcon(
         private val componentChanges = Mutex()
 
         suspend fun current(context: Context): ApplicationIcon = withContext(Dispatchers.IO) {
+            componentChanges.withLock { activeIcon(context) }
+        }
+
+        suspend fun refreshShortcuts(context: Context) = withContext(Dispatchers.IO) {
             componentChanges.withLock {
-                entries.firstOrNull {
-                    context.packageManager.getComponentEnabledSetting(it.component(context)) == COMPONENT_ENABLED_STATE_ENABLED
-                } ?: DEFAULT
+                LauncherShortcuts.refresh(context) { activeIcon(context).component(context) }
             }
         }
+
+        private fun activeIcon(context: Context): ApplicationIcon = entries.firstOrNull {
+            context.packageManager.getComponentEnabledSetting(it.component(context)) == COMPONENT_ENABLED_STATE_ENABLED
+        } ?: DEFAULT
 
         suspend fun select(context: Context, icon: ApplicationIcon) = withContext(Dispatchers.IO) {
             componentChanges.withLock {
@@ -61,15 +68,16 @@ internal enum class ApplicationIcon(
                     val newState = option.stateFor(icon)
                     if (previousState == newState) null else ComponentChange(component, previousState, newState)
                 }
-                if (changes.isEmpty()) return@withLock
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    manager.setComponentEnabledSettings(changes.map { change ->
-                        PackageManager.ComponentEnabledSetting(change.component, change.newState, DONT_KILL_APP)
-                    })
-                } else {
-                    applyLegacyChanges(manager, changes)
+                if (changes.isNotEmpty()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        manager.setComponentEnabledSettings(changes.map { change ->
+                            PackageManager.ComponentEnabledSetting(change.component, change.newState, DONT_KILL_APP)
+                        })
+                    } else {
+                        applyLegacyChanges(manager, changes)
+                    }
                 }
+                LauncherShortcuts.refresh(context) { icon.component(context) }
             }
         }
 

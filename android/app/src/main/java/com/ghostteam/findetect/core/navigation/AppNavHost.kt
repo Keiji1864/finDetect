@@ -62,11 +62,13 @@ private val mainRoutes = setOf(
 )
 
 @Composable
-fun AppNavHost(
+internal fun AppNavHost(
     session: SessionState.Active,
     sessionModel: UserSessionViewModel,
     homeRequest: Int = 0,
     onExit: () -> Unit = {},
+    launcherRequest: LauncherActionRequest? = null,
+    onLauncherRequestHandled: (String) -> Unit = {},
 ) {
     val sessionUi by sessionModel.state.collectAsStateWithLifecycle()
     val forecastModel: ForecastViewModel = hiltViewModel()
@@ -79,6 +81,9 @@ fun AppNavHost(
         }
     }
     val editTransactionViewModel: EditTransactionViewModel = hiltViewModel()
+    val editingTransactionId = if (launcherRequest != null) {
+        editTransactionViewModel.state.collectAsStateWithLifecycle().value.transactionId
+    } else null
     val transactionSnackbar = remember { SnackbarHostState() }
     val syncFailed by sessionModel.syncFailed.collectAsStateWithLifecycle()
     val syncMessage = stringResource(R.string.sync_temporarily_unavailable)
@@ -109,6 +114,37 @@ fun AppNavHost(
             launchSingleTop = true
         }
     }
+    val launcherTransactionMode = when (launcherRequest?.action) {
+        LauncherAction.ADD_EXPENSE -> AddTransactionMode.Expense
+        LauncherAction.ADD_INCOME -> AddTransactionMode.Income
+        LauncherAction.ADD_ACCOUNT, null -> null
+    }
+    // Keep an existing draft while opening another form from the launcher.
+    val readyLauncherRequest = launcherRequest?.takeIf {
+        session.onboarding == OnboardingStep.DONE && currentRoute != null &&
+            (sheetMode == null || sheetMode == launcherTransactionMode?.name) && editingTransactionId == null &&
+            !sessionUi.confirmLogout
+    }
+    LaunchedEffect(readyLauncherRequest, currentRoute, sheetMode) {
+        val request = readyLauncherRequest ?: return@LaunchedEffect
+        if (sheetMode != null) {
+            onLauncherRequestHandled(request.id)
+            return@LaunchedEffect
+        }
+        financePeriodViewModel.dismiss()
+        if (currentRoute != request.action.destination.route) {
+            open(request.action.destination)
+            return@LaunchedEffect
+        }
+        if (launcherTransactionMode != null) {
+            openTransaction(launcherTransactionMode)
+            onLauncherRequestHandled(request.id)
+        }
+    }
+    val accountCreationRequestId by rememberUpdatedState(readyLauncherRequest?.takeIf {
+        it.action == LauncherAction.ADD_ACCOUNT && currentRoute == Destination.Accounts.route
+    }?.id)
+
     fun advance(step: OnboardingStep, destination: Destination) {
         sessionModel.advance(step) {
             controller.navigate(destination.route) {
@@ -306,6 +342,8 @@ fun AppNavHost(
 
             composable(Destination.Accounts.route) {
                 AccountsRoute(
+                    creationRequestId = accountCreationRequestId,
+                    onCreationRequestHandled = onLauncherRequestHandled,
                     onOpenSettings = openSettings,
                     onOpenAnalytics = {
                         openAnalytics(false)
