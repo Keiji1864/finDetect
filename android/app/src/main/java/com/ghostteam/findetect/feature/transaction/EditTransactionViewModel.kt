@@ -18,6 +18,7 @@ import com.ghostteam.findetect.domain.usecase.UpdateTransactionUseCase
 import com.ghostteam.findetect.domain.validation.TransactionAmountParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
+import java.math.BigDecimal
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -134,7 +135,7 @@ class EditTransactionViewModel @Inject constructor(
                         mutableState.update { it.copy(loading = false, unavailable = true, confirmDelete = false) }
                     } else if (!initialized) {
                         val transaction = details.transaction
-                        val amount = transaction.amount.toPlainString()
+                        val amount = transaction.amount.amountInputText()
                         expectedVersion = transaction.modifiedAt.toString()
                         initialized = true
                         mutableState.update { it.copy(original = details, loading = false, unavailable = false,
@@ -245,7 +246,25 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
-    fun save() {
+    /** Закрытие шторки сохраняет изменения автоматически; без изменений, при ошибке или конфликте просто закрывает. */
+    fun saveAndDismiss() {
+        val current = state.value
+        if (current.form.saving || current.form.switchingCurrency) return
+        if (current.canSave && current.hasChanges()) performSave(closeOnFailure = true) else dismiss()
+    }
+
+    private fun EditTransactionUiState.hasChanges(): Boolean {
+        val transaction = original?.transaction ?: return false
+        val amount = amountParser.parse(form.amount)
+        return amount == null || amount.compareTo(transaction.amount) != 0 ||
+                form.accountId != transaction.accountId || form.categoryId != transaction.categoryId ||
+                form.date != transaction.transactionDate.toLocalDateTime(zone).date ||
+                form.comment != transaction.comment.orEmpty()
+    }
+
+    fun save() = performSave(closeOnFailure = false)
+
+    private fun performSave(closeOnFailure: Boolean) {
         val current = state.value
         if (!current.canSave) return
         val original = current.original?.transaction ?: return
@@ -262,7 +281,10 @@ class EditTransactionViewModel @Inject constructor(
                     persist()
                     if (state.value.form.promptCurrency == null) dismiss()
                 }
-                is UpdateTransactionResult.Failure -> failure(result.error)
+                is UpdateTransactionResult.Failure -> {
+                    failure(result.error)
+                    if (closeOnFailure) dismiss()
+                }
             }
         }
     }
@@ -338,3 +360,7 @@ class EditTransactionViewModel @Inject constructor(
         savedState["promptCurrency"] = form.promptCurrency?.name
     }
 }
+
+/** Целая сумма без «.00» («50000»), с копейками как есть («125.50»). */
+private fun BigDecimal.amountInputText(): String =
+    if (stripTrailingZeros().scale() <= 0) setScale(0, java.math.RoundingMode.UNNECESSARY).toPlainString() else toPlainString()
