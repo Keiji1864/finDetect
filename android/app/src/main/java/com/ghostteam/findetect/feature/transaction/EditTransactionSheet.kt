@@ -57,7 +57,7 @@ fun EditTransactionRoute(viewModel: EditTransactionViewModel, snackbar: Snackbar
             viewModel::openPicker, viewModel::closePicker, viewModel::chooseCategory, viewModel::chooseAccount,
             viewModel::confirmAccount, viewModel::chooseDate, viewModel::createAccount, viewModel::retryData,
             viewModel::reload, viewModel::acceptCurrency, viewModel::save, viewModel::requestDelete,
-            viewModel::delete, viewModel::cancelDelete, viewModel::dismiss)
+            viewModel::delete, viewModel::cancelDelete, viewModel::saveAndDismiss)
     }
 }
 
