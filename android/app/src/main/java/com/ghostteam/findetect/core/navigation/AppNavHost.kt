@@ -108,6 +108,20 @@ internal fun AppNavHost(
     val currentRoute = entry?.destination?.route
     val showBottomBar = currentRoute in mainRoutes
 
+    fun selectTab(route: String) {
+        // A warm shortcut can arrive while a detail screen is covering its tab.
+        while (controller.currentDestination?.route !in mainRoutes && controller.previousBackStackEntry != null) {
+            if (!controller.popBackStack()) break
+        }
+        if (controller.currentDestination?.route == route) return
+        controller.navigate(route) {
+            popUpTo(Destination.Home.route) { saveState = true }
+            launchSingleTop = true
+            // Home is the stack root. Restoring its saved stack can reopen the tab we just left.
+            restoreState = route != Destination.Home.route
+        }
+    }
+
     val back: () -> Unit = { controller.popBackStack() }
     val open: (Destination) -> Unit = {
         controller.navigate(it.route) {
@@ -133,7 +147,7 @@ internal fun AppNavHost(
         }
         financePeriodViewModel.dismiss()
         if (currentRoute != request.action.destination.route) {
-            open(request.action.destination)
+            selectTab(request.action.destination.route)
             return@LaunchedEffect
         }
         if (launcherTransactionMode != null) {
@@ -207,21 +221,7 @@ internal fun AppNavHost(
         },
         bottomBar = {
             if (showBottomBar) {
-                BottomBar(currentRoute ?: Destination.Home.route) { route ->
-                    if (currentRoute == Destination.Accounts.route && route == Destination.Home.route &&
-                        controller.previousBackStackEntry?.destination?.route == Destination.Forecast.route
-                    ) {
-                        controller.popBackStack()
-                        return@BottomBar
-                    }
-                    controller.navigate(route) {
-                        popUpTo(Destination.Home.route) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                BottomBar(currentRoute, ::selectTab)
             }
         },
     ) { padding ->
