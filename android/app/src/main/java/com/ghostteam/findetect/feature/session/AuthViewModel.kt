@@ -38,13 +38,23 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
         auth.login(email.trim(), password)
     }
 
-    fun register(name: String, email: String, password: String, confirmation: String) =
+    private val pending = MutableStateFlow<String?>(null)
+    val registrationRequest = pending.asStateFlow()
+
+    fun requestRegistrationCode(email: String) {
+        val error = AuthFormValidation.validateEmail(email)
+        val fields = if (error == null) emptyMap() else mapOf(AuthField.EMAIL to error)
+        submit(fields, registration = false) { pending.value = auth.requestRegistrationCode(email.trim()) }
+    }
+
+    fun register(name: String, email: String, password: String, confirmation: String, code: String) =
         submit(AuthFormValidation.registration(name, email, password, confirmation), registration = true) {
-            auth.register(name.trim(), email.trim(), password)
+            auth.register(name.trim(), email.trim(), password, pending.value.orEmpty(), code)
         }
 
     fun fieldChanged(field: AuthField) {
         if (state.value.working || state.value.accountCreated) return
+        if (field == AuthField.EMAIL) pending.value = null
         val cleared = if (field == AuthField.PASSWORD) setOf(field, AuthField.CONFIRMATION) else setOf(field)
         mutableState.update {
             it.copy(fieldErrors = it.fieldErrors - cleared,
@@ -73,7 +83,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
             catch (error: CancellationException) { throw error }
             catch (error: AuthException) {
                 if (registration && error.accountCreated) savedState[ACCOUNT_CREATED] = true
-                val fields = if (registration) error.fieldErrors else error.fieldErrors.filterKeys { it == AuthField.EMAIL || it == AuthField.PASSWORD }
+                val fields = error.fieldErrors
                 mutableState.value = AuthUiState(error = error.reason, fieldErrors = fields,
                     accountCreated = registration && error.accountCreated,
                     registrationMayExist = registration && error.reason in setOf(AuthFailure.NETWORK, AuthFailure.TIMEOUT,

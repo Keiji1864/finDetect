@@ -46,7 +46,9 @@ import com.ghostteam.findetect.feature.session.*
 @Composable
 fun RegisterScreen(
     onBack: () -> Unit = {},
-    onRegister: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onRegister: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    onRequestCode: (String) -> Unit = {},
+    requestId: String? = null,
     state: AuthUiState = AuthUiState(),
     onFieldChange: (AuthField) -> Unit = {},
     onOpenLogin: (String) -> Unit = {},
@@ -56,6 +58,8 @@ fun RegisterScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    val verifyEmail = !com.ghostteam.findetect.BuildConfig.USE_MOCK_API
+    var code by remember(requestId) { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
 
     val localErrors = if (submitted && !state.accountCreated) AuthFormValidation.registration(name, email, password, repeat) else emptyMap()
@@ -74,7 +78,9 @@ fun RegisterScreen(
         if (!state.submissionBlocked) {
             submitted = true
             focus.clearFocus()
-            onRegister(name.trim(), email.trim(), password, repeat)
+            if (verifyEmail && requestId == null) {
+                if (AuthFormValidation.registration(name, email, password, repeat).isEmpty()) onRequestCode(email)
+            } else if (!verifyEmail || code.length == 6) onRegister(name.trim(), email.trim(), password, repeat, code)
         }
     }
     BackHandler(enabled = working) {}
@@ -142,15 +148,25 @@ fun RegisterScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )
+            if (verifyEmail && requestId != null) {
+                Text(stringResource(R.string.registration_sent, email), style = FinTheme.typography.caption)
+                FinTextField(label = stringResource(R.string.registration_code), value = code,
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                    enabled = editable, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    errorText = if (state.error == com.ghostteam.findetect.domain.model.AuthFailure.VALIDATION &&
+                        state.fieldErrors.isEmpty()) stringResource(R.string.registration_invalid) else null)
+                FinButton(stringResource(R.string.registration_resend), { onRequestCode(email) },
+                    enabled = !state.submissionBlocked, style = FinButtonStyle.Secondary)
+            }
             if (feedback != null) Text(feedback, style = FinTheme.typography.caption, color = FinTheme.colors.red)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = FinDimens.screenPadding).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap)) {
             if (!state.accountCreated) FinButton(
-                text = stringResource(R.string.ui_register_submit),
+                text = stringResource(if (verifyEmail && requestId == null) R.string.registration_send else R.string.ui_register_submit),
                 onClick = submit,
                 loading = working,
-                enabled = !state.submissionBlocked,
+                enabled = !state.submissionBlocked && (!verifyEmail || requestId == null || code.length == 6),
             )
             if (state.offerLogin) FinButton(stringResource(R.string.auth_go_to_login), { onOpenLogin(email.trim()) },
                 enabled = !working, style = FinButtonStyle.Secondary)
