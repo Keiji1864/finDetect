@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.domain.model.*
 import com.ghostteam.findetect.domain.repository.AccountRepository
-import com.ghostteam.findetect.domain.repository.SettingsRepository
 import com.ghostteam.findetect.domain.usecase.AdjustAccountBalanceUseCase
 import com.ghostteam.findetect.domain.usecase.ObserveAccountBalanceUseCase
 import com.ghostteam.findetect.domain.usecase.UpdateAccountUseCase
@@ -21,15 +20,12 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
 
-data class AccountCurrencySwitch(val currency: AppCurrency, val busy: Boolean = false)
-
 @HiltViewModel
 class AccountEditorViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val observeBalance: ObserveAccountBalanceUseCase,
     private val updateAccount: UpdateAccountUseCase,
     private val adjustBalance: AdjustAccountBalanceUseCase,
-    private val settings: SettingsRepository,
     private val parser: InitialBalanceParser,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
@@ -43,9 +39,6 @@ class AccountEditorViewModel @Inject constructor(
     val deletions = mutableDeletions.asStateFlow()
     private val mutableUndoError = MutableStateFlow(false)
     val undoError = mutableUndoError.asStateFlow()
-    private val mutableCurrencySwitch = MutableStateFlow(savedState.get<String>("editor_pendingCurrency")
-        ?.let { AccountCurrencySwitch(AppCurrency.valueOf(it)) })
-    val currencySwitch = mutableCurrencySwitch.asStateFlow()
 
     private var timer: Job? = null
     private var closing = false
@@ -62,11 +55,10 @@ class AccountEditorViewModel @Inject constructor(
             mutableState.value = AccountEditorState(open = true, loading = true)
             observe(id)
         }
-        if (mutableCurrencySwitch.value != null) retryCurrencySwitch()
     }
 
     fun open(id: String) {
-        if (state.value.open || mutableCurrencySwitch.value != null) return
+        if (state.value.open) return
         accountId = id
         savedState["editor_id"] = id
         mutableState.value = AccountEditorState(open = true, loading = true)
@@ -233,20 +225,6 @@ class AccountEditorViewModel @Inject constructor(
         observe(id)
     }
 
-    fun retryCurrencySwitch() {
-        val current = mutableCurrencySwitch.value ?: return
-        if (current.busy) return
-        mutableCurrencySwitch.value = current.copy(busy = true)
-        viewModelScope.launch {
-            try {
-                settings.setCurrency(current.currency)
-                dismissCurrencyNotice()
-            } catch (error: CancellationException) { throw error
-            } catch (_: Exception) { mutableCurrencySwitch.value = current.copy(busy = false) }
-        }
-    }
-    fun dismissCurrencyNotice() { mutableCurrencySwitch.value = null; savedState["editor_pendingCurrency"] = null }
-
     fun dismiss() {
         closing = true
         timer?.cancel()
@@ -268,7 +246,7 @@ class AccountEditorViewModel @Inject constructor(
         observeJob = null
         source = null
         accountId = null
-        savedState.keys().filter { it.startsWith("editor_") && it != "editor_pendingCurrency" }.forEach { savedState.remove<Any>(it) }
+        savedState.keys().filter { it.startsWith("editor_") }.forEach { savedState.remove<Any>(it) }
         mutableState.value = AccountEditorState()
     }
 

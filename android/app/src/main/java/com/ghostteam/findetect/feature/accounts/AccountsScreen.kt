@@ -69,9 +69,7 @@ fun AccountsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editorState by editor.state.collectAsStateWithLifecycle()
-    val currencySwitch by editor.currencySwitch.collectAsStateWithLifecycle()
-    val creationAvailable = state.currencyReady && !state.isSaving && !state.switchingCurrency &&
-        !editorState.open && currencySwitch == null
+    val creationAvailable = state.currencyReady && !state.isSaving && !editorState.open
     LaunchedEffect(creationRequestId, state.creationRequestId, state.formOpen, creationAvailable) {
         val requestId = creationRequestId ?: return@LaunchedEffect
         if (state.formOpen || state.creationRequestId == requestId) {
@@ -81,10 +79,10 @@ fun AccountsRoute(
         }
     }
     Box(Modifier.fillMaxSize()) {
-        AccountsScreen(state, viewModel::openForm, viewModel::retryRead, viewModel::retryCurrencySwitch, onOpenAnalytics, onOpenSettings,
+        AccountsScreen(state, viewModel::openForm, viewModel::retryRead, onOpenAnalytics, onOpenSettings,
             onFilterCurrency = viewModel::filterByCurrency,
             onEditAccount = { editor.open(it) }, onAdjustBalance = { editor.open(it) },
-            accountActionsEnabled = !state.formOpen && !state.switchingCurrency && !editorState.open && currencySwitch == null)
+            accountActionsEnabled = !state.formOpen && !editorState.open)
         AccountManagementContent(editor, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     if (state.formOpen) {
@@ -98,7 +96,6 @@ fun AccountsScreen(
     state: AccountsUiState,
     onCreate: () -> Unit,
     onRetry: () -> Unit = {},
-    onRetryCurrency: () -> Unit = {},
     onOpenAnalytics: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onEditAccount: (String) -> Unit = {},
@@ -109,12 +106,11 @@ fun AccountsScreen(
     val primaryAccounts = state.summary?.accounts.orEmpty()
     val empty = !state.loading && !state.readError && state.summary != null &&
         primaryAccounts.isEmpty() && state.otherAccounts.isEmpty()
-    val canCreate = state.currencyReady && !state.switchingCurrency
     PrototypeScreen(
         R.string.ui_accounts,
         onAnalytics = onOpenAnalytics,
         onSettings = onOpenSettings,
-        action = { FinButton(stringResource(R.string.ui_add_account), onCreate, enabled = canCreate && accountActionsEnabled) },
+        action = { FinButton(stringResource(R.string.ui_add_account), onCreate, enabled = state.currencyReady && accountActionsEnabled) },
     ) {
         item(key = "balance") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,14 +133,6 @@ fun AccountsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.accounts_read_error), color = FinTheme.colors.red)
                     FinButton(stringResource(R.string.finance_retry), onRetry, style = FinButtonStyle.Secondary)
-                }
-            }
-        }
-        if (state.pendingCurrency != null && !state.switchingCurrency) {
-            item(key = "switch_error") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.accounts_currency_error), color = FinTheme.colors.red)
-                    FinButton(stringResource(R.string.finance_retry), onRetryCurrency, style = FinButtonStyle.Secondary)
                 }
             }
         }

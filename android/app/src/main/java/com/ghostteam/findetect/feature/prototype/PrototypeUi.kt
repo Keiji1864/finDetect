@@ -25,6 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +61,10 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.navigation.BottomBar
 
+private val RefreshThreshold = 56.dp
+
+/** Экран основной вкладки с закреплённой шапкой и необязательным жестом обновления списка. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrototypeScreen(
     @StringRes title: Int,
@@ -67,11 +74,17 @@ fun PrototypeScreen(
     onAnalytics: (() -> Unit)? = null,
     showLogo: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
+    val refreshState = if (onRefresh != null) rememberPullToRefreshState() else null
+    val refreshModifier = if (refreshState != null && onRefresh != null) {
+        Modifier.pullToRefresh(isRefreshing, refreshState, threshold = RefreshThreshold, onRefresh = onRefresh)
+    } else Modifier
     Column(modifier.fillMaxSize().background(FinTheme.colors.paper).statusBarsPadding()) {
         MainHeader(title, onSettings, onAnalytics, showLogo, headerAction)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().then(refreshModifier)) {
             LazyColumn(
                 state = rememberLazyListState(),
                 modifier = Modifier.fillMaxSize(),
@@ -86,6 +99,15 @@ fun PrototypeScreen(
             )
             if (action != null) {
                 FinFloatingActionPanel(Modifier.align(Alignment.BottomCenter)) { action() }
+            }
+            if (refreshState != null) {
+                PullToRefreshDefaults.Indicator(
+                    state = refreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    color = FinTheme.colors.navy,
+                    maxDistance = RefreshThreshold,
+                )
             }
         }
     }
