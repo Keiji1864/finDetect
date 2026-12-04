@@ -45,7 +45,7 @@ public class AuthController {
 
     @PostMapping("/auth/login")
     public Result login(@Valid @RequestBody Login input) {
-        var rows = db.queryForList("SELECT id,email,name,password_hash FROM users WHERE email=?", email(input.email()));
+        var rows = db.queryForList("SELECT id,email,name,password_hash FROM users WHERE email=? FOR UPDATE", email(input.email()));
         String hash = rows.isEmpty() ? dummyHash : (String) rows.get(0).get("password_hash");
         if (!secrets.verifyPassword(input.password(), hash) || rows.isEmpty()) throw unauthorized();
         var row = rows.get(0);
@@ -55,6 +55,10 @@ public class AuthController {
 
     @PostMapping("/auth/refresh")
     public Tokens refresh(@Valid @RequestBody Refresh input) {
+        var owners=db.queryForList("SELECT user_id FROM sessions WHERE refresh_hash=?", UUID.class,
+                secrets.digest(input.refreshToken()));
+        if (owners.isEmpty()) throw unauthorized();
+        db.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE",owners.get(0));
         var ids = db.queryForList("""
                 DELETE FROM sessions WHERE refresh_hash=? AND refresh_until>now() RETURNING user_id
                 """, UUID.class, secrets.digest(input.refreshToken()));

@@ -216,3 +216,41 @@ CREATE INDEX IF NOT EXISTS transactions_sync ON transactions(user_id,revision);
 CREATE INDEX IF NOT EXISTS xp_events_sync ON xp_events(user_id,revision);
 CREATE INDEX IF NOT EXISTS balance_adjustments_sync ON balance_adjustments(user_id,revision);
 CREATE INDEX IF NOT EXISTS achievement_transaction_facts_sync ON achievement_transaction_facts(user_id,revision);
+
+CREATE TABLE IF NOT EXISTS password_requests (
+  id uuid PRIMARY KEY,
+  email varchar(254) NOT NULL,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  code_hash char(64) NOT NULL,
+  consumed boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now()+interval '10 minutes'
+);
+CREATE INDEX IF NOT EXISTS password_requests_email ON password_requests(email,created_at);
+CREATE TABLE IF NOT EXISTS password_attempts (
+  id bigserial PRIMARY KEY,
+  email varchar(254) NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS password_attempts_email ON password_attempts(email,created_at);
+CREATE TABLE IF NOT EXISTS password_grants (
+  token_hash char(64) PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL DEFAULT now()+interval '10 minutes'
+);
+CREATE TABLE IF NOT EXISTS password_mail (
+  id bigserial PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email varchar(254) NOT NULL,
+  subject text NOT NULL,
+  encrypted_body text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS api_rate_events (
+  id bigserial PRIMARY KEY,
+  bucket char(64) NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS api_rate_bucket ON api_rate_events(bucket,created_at);
