@@ -9,7 +9,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -79,12 +79,14 @@ public class PasswordMail {
                 if (rows.isEmpty()) return false;
                 var row=rows.get(0);
                 try {
-                    var message=new SimpleMailMessage();
+                    var mime=sender.createMimeMessage();
+                    var message=new MimeMessageHelper(mime,true,"UTF-8");
                     message.setFrom(from);
                     message.setTo(row.get("email").toString());
                     message.setSubject(row.get("subject").toString());
-                    message.setText(decrypt(row.get("encrypted_body").toString()));
-                    sender.send(message);
+                    String plain=decrypt(row.get("encrypted_body").toString());
+                    message.setText(plain,MailTemplate.render(row.get("subject").toString(),plain));
+                    sender.send(mime);
                     db.update("DELETE FROM password_mail WHERE id=?",row.get("id"));
                 } catch (Exception ex) {
                     // SMTP exceptions may contain credentials, recipient addresses or message content.
@@ -99,6 +101,8 @@ public class PasswordMail {
 
     @Scheduled(fixedDelay=3600000)
     public void cleanup() {
+        db.update("DELETE FROM registration_codes WHERE created_at<now()-interval '2 hours'");
+        db.update("DELETE FROM registration_failures WHERE created_at<now()-interval '1 hour'");
         db.update("DELETE FROM password_mail WHERE expires_at<=now()");
         db.update("DELETE FROM password_grants WHERE expires_at<=now()");
         db.update("DELETE FROM password_requests WHERE created_at<now()-interval '2 hours'");

@@ -254,3 +254,15 @@ CREATE TABLE IF NOT EXISTS api_rate_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS api_rate_bucket ON api_rate_events(bucket,created_at);
+
+CREATE TABLE IF NOT EXISTS registration_codes (
+  id uuid PRIMARY KEY, email varchar(254) NOT NULL, code_hash char(64) NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), consumed boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS registration_codes_email ON registration_codes(email,created_at);
+CREATE TABLE IF NOT EXISTS registration_failures (
+  email varchar(254) NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS registration_failures_email ON registration_failures(email,created_at);
+-- An email verifying a registration precedes the creation of the user.
+ALTER TABLE password_mail ALTER COLUMN user_id DROP NOT NULL;

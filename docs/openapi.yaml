@@ -172,6 +172,35 @@ paths:
   # ==========================================================================
   # AUTH
   # ==========================================================================
+  /auth/register/code:
+    post:
+      tags: [Auth]
+      operationId: sendRegistrationCode
+      summary: Отправить шестизначный код подтверждения почты
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Письмо поставлено в очередь. Код действует 10 минут.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestId]
+                properties:
+                  requestId: { type: string, format: uuid }
+        '400': { description: Неверный адрес }
+        '409': { description: Адрес уже зарегистрирован }
+        '429': { description: Ограничение запросов }
+        '503': { description: Почта недоступна }
   /auth/register:
     post:
       tags: [Auth]
@@ -1844,8 +1873,10 @@ components:
     # --- Auth ---------------------------------------------------------------
     RegisterRequest:
       type: object
-      required: [email, password, name]
+      required: [email, password, name, requestId, code]
       properties:
+        requestId: { type: string, format: uuid }
+        code: { type: string, pattern: '^[0-9]{6}$' }
         email:
           type: string
           format: email

@@ -1,4 +1,5 @@
 """Run against the local server: python backend/check_api.py"""
+from getpass import getpass
 import json
 import secrets
 import uuid
@@ -26,9 +27,11 @@ def call(method, path, body=None, token=None, expected=200):
 
 
 def account():
-    email = f"check-{uuid.uuid4()}@example.org"
+    email = input("Unused test email you control (test account is deleted after the check): ").strip()
+    challenge = call("POST", "/auth/register/code", {"email": email}, expected=202)
+    code = getpass("Registration code: ")
     password = secrets.token_urlsafe(24)
-    auth = call("POST", "/auth/register", {"email": email, "name": "Вилена", "password": password}, expected=201)
+    auth = call("POST", "/auth/register", {"email": email, "name": "Вилена", "password": password, "requestId": challenge["requestId"], "code": code}, expected=201)
     return email, password, auth
 
 
@@ -43,7 +46,7 @@ def run():
         assert call("GET", "/me", token=token)["name"] == "Вилена"
         call("GET", "/me", expected=401)
         call("POST", "/auth/login", {"email": email, "password": "incorrect"}, expected=401)
-        call("POST", "/auth/register", {"email": email.upper(), "name": "Тест", "password": password}, expected=409)
+        call("POST", "/auth/register/code", {"email": email.upper()}, expected=409)
         assert call("PATCH", "/me", {"name": "Новое имя"}, token)["name"] == "Новое имя"
         assert call("GET", "/me", token=other)["id"] != first["user"]["id"]
         stamp = "2026-11-18T10:00:00.000000000Z"
