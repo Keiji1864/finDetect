@@ -16,8 +16,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
-import com.ghostteam.findetect.core.designsystem.component.FinMessageAction
-import com.ghostteam.findetect.core.designsystem.component.FinMessageDialog
+import com.ghostteam.findetect.core.designsystem.component.FinAlertDialog
 import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.SessionState
@@ -52,6 +51,7 @@ import com.ghostteam.findetect.feature.transaction.EditTransactionViewModel
 import com.ghostteam.findetect.feature.transaction.FinancePeriodViewModel
 import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
 import java.util.UUID
+import com.ghostteam.findetect.feature.onboarding.PinOfferDialog
 
 /** Нижняя навигация показывается только на четырёх главных вкладках */
 private val mainRoutes = setOf(
@@ -62,29 +62,34 @@ private val mainRoutes = setOf(
 )
 
 @Composable
-fun AppNavHost(
+internal fun AppNavHost(
     session: SessionState.Active,
     sessionModel: UserSessionViewModel,
     homeRequest: Int = 0,
     onExit: () -> Unit = {},
+    launcherRequest: LauncherActionRequest? = null,
+    onLauncherRequestHandled: (String) -> Unit = {},
 ) {
     val sessionUi by sessionModel.state.collectAsStateWithLifecycle()
     val forecastModel: ForecastViewModel = hiltViewModel()
     val start = remember(session.identity) {
         when (session.onboarding) {
             OnboardingStep.INCOME -> Destination.Onboarding.route
-            OnboardingStep.PIN_OFFER -> Destination.PinOffer.route
-            OnboardingStep.PIN_FIRST, OnboardingStep.PIN, OnboardingStep.OPTIONAL_PIN -> Destination.OnboardingPin.route
+            OnboardingStep.PIN_OFFER, OnboardingStep.PIN_FIRST -> Destination.PinOffer.route
+            OnboardingStep.PIN, OnboardingStep.OPTIONAL_PIN -> Destination.OnboardingPin.route
             OnboardingStep.DONE -> Destination.Home.route
         }
     }
     val editTransactionViewModel: EditTransactionViewModel = hiltViewModel()
+    val editingTransactionId = if (launcherRequest != null) {
+        editTransactionViewModel.state.collectAsStateWithLifecycle().value.transactionId
+    } else null
     val transactionSnackbar = remember { SnackbarHostState() }
     val syncFailed by sessionModel.syncFailed.collectAsStateWithLifecycle()
     val syncMessage = stringResource(R.string.sync_temporarily_unavailable)
 
     LaunchedEffect(syncFailed) {
-        if (syncFailed) transactionSnackbar.showSnackbar(syncMessage)
+        if (syncFailed) transactionSnackbar.showSnackbar(syncMessage, withDismissAction = true)
     }
 
     val financePeriodViewModel: FinancePeriodViewModel = hiltViewModel()
@@ -103,12 +108,57 @@ fun AppNavHost(
     val currentRoute = entry?.destination?.route
     val showBottomBar = currentRoute in mainRoutes
 
+    fun selectTab(route: String) {
+        // A warm shortcut can arrive while a detail screen is covering its tab.
+        while (controller.currentDestination?.route !in mainRoutes && controller.previousBackStackEntry != null) {
+            if (!controller.popBackStack()) break
+        }
+        if (controller.currentDestination?.route == route) return
+        controller.navigate(route) {
+            popUpTo(Destination.Home.route) { saveState = true }
+            launchSingleTop = true
+            // Home is the stack root. Restoring its saved stack can reopen the tab we just left.
+            restoreState = route != Destination.Home.route
+        }
+    }
+
     val back: () -> Unit = { controller.popBackStack() }
     val open: (Destination) -> Unit = {
         controller.navigate(it.route) {
             launchSingleTop = true
         }
     }
+    val launcherTransactionMode = when (launcherRequest?.action) {
+        LauncherAction.ADD_EXPENSE -> AddTransactionMode.Expense
+        LauncherAction.ADD_INCOME -> AddTransactionMode.Income
+        LauncherAction.ADD_ACCOUNT, null -> null
+    }
+    // Keep an existing draft while opening another form from the launcher.
+    val readyLauncherRequest = launcherRequest?.takeIf {
+        session.onboarding == OnboardingStep.DONE && currentRoute != null &&
+            (sheetMode == null || sheetMode == launcherTransactionMode?.name) && editingTransactionId == null &&
+            !sessionUi.confirmLogout
+    }
+    LaunchedEffect(readyLauncherRequest, currentRoute, sheetMode) {
+        val request = readyLauncherRequest ?: return@LaunchedEffect
+        if (sheetMode != null) {
+            onLauncherRequestHandled(request.id)
+            return@LaunchedEffect
+        }
+        financePeriodViewModel.dismiss()
+        if (currentRoute != request.action.destination.route) {
+            selectTab(request.action.destination.route)
+            return@LaunchedEffect
+        }
+        if (launcherTransactionMode != null) {
+            openTransaction(launcherTransactionMode)
+            onLauncherRequestHandled(request.id)
+        }
+    }
+    val accountCreationRequestId by rememberUpdatedState(readyLauncherRequest?.takeIf {
+        it.action == LauncherAction.ADD_ACCOUNT && currentRoute == Destination.Accounts.route
+    }?.id)
+
     fun advance(step: OnboardingStep, destination: Destination) {
         sessionModel.advance(step) {
             controller.navigate(destination.route) {
@@ -171,21 +221,7 @@ fun AppNavHost(
         },
         bottomBar = {
             if (showBottomBar) {
-                BottomBar(currentRoute ?: Destination.Home.route) { route ->
-                    if (currentRoute == Destination.Accounts.route && route == Destination.Home.route &&
-                        controller.previousBackStackEntry?.destination?.route == Destination.Forecast.route
-                    ) {
-                        controller.popBackStack()
-                        return@BottomBar
-                    }
-                    controller.navigate(route) {
-                        popUpTo(Destination.Home.route) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                BottomBar(currentRoute, ::selectTab)
             }
         },
     ) { padding ->
@@ -201,18 +237,24 @@ fun AppNavHost(
             }
 
             composable(Destination.PinOffer.route) {
-                val later = { advance(OnboardingStep.DONE, Destination.Home) }
-                FinMessageDialog(
-                    onDismissRequest = later,
-                    title = stringResource(R.string.pin_offer_title),
-                    actions = {
-                        FinMessageAction(stringResource(R.string.pin_offer_later), later)
-                        FinMessageAction(
-                            stringResource(R.string.pin_enable),
-                            onClick = { advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin) },
-                        )
+                // PIN_FIRST — сразу после регистрации: «Позже» ведёт к настройке дохода, а не на главную.
+                val registration = session.onboarding == OnboardingStep.PIN_FIRST
+                PinOfferDialog(
+                    onLater = {
+                        if (registration) advance(OnboardingStep.INCOME, Destination.Onboarding)
+                        else advance(OnboardingStep.DONE, Destination.Home)
                     },
-                ) { Text(stringResource(R.string.ui_pin_hint)) }
+                    onEnable = {
+                        if (registration) {
+                            controller.navigate(Destination.OnboardingPin.route) {
+                                popUpTo(controller.graph.id) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            advance(OnboardingStep.OPTIONAL_PIN, Destination.OnboardingPin)
+                        }
+                    },
+                )
             }
 
             composable(Destination.OnboardingPin.route) {
@@ -300,6 +342,8 @@ fun AppNavHost(
 
             composable(Destination.Accounts.route) {
                 AccountsRoute(
+                    creationRequestId = accountCreationRequestId,
+                    onCreationRequestHandled = onLauncherRequestHandled,
                     onOpenSettings = openSettings,
                     onOpenAnalytics = {
                         openAnalytics(false)
@@ -479,17 +523,13 @@ fun AppNavHost(
     }
 
     if (sessionUi.confirmLogout) {
-        FinMessageDialog(
-            onDismissRequest = sessionModel::dismissLogout,
+        FinAlertDialog(
             title = stringResource(R.string.session_logout_title),
-            actions = {
-                FinMessageAction(stringResource(R.string.session_stay), sessionModel::dismissLogout)
-                FinMessageAction(
-                    stringResource(R.string.ui_sign_out),
-                    onClick = { sessionModel.logout(confirmed = true) },
-                    color = FinTheme.colors.red,
-                )
-            },
-        ) { Text(stringResource(R.string.session_logout_pending)) }
+            text = stringResource(R.string.session_logout_pending),
+            dismissText = stringResource(R.string.session_stay),
+            confirmText = stringResource(R.string.ui_sign_out),
+            onDismiss = sessionModel::dismissLogout,
+            onConfirm = { sessionModel.logout(confirmed = true) },
+        )
     }
 }

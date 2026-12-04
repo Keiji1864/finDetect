@@ -40,7 +40,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
-import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import com.ghostteam.findetect.core.designsystem.component.FinScreenHint
 import com.ghostteam.findetect.core.designsystem.component.FinSubScreen
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
@@ -67,32 +71,37 @@ fun RecoveryCodeScreen(
     LaunchedEffect(Unit) { if (editable) focusRequester.requestFocus() }
 
     FinSubScreen(title = stringResource(R.string.ui_recovery_code_title),
-        onBack = { if (!state.working) onBack() }) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap)) {
-            Text(stringResource(R.string.ui_recovery_code_hint), style = FinTheme.typography.body,
-                color = FinTheme.colors.muted, textAlign = TextAlign.Center)
-            Text(state.email, style = FinTheme.typography.label, color = FinTheme.colors.navy, textAlign = TextAlign.Center)
-            CodeInput(code = state.code, isError = codeError, enabled = editable, focusRequester = focusRequester,
-                onCodeChange = { onEdit(PasswordField.CODE, it) }, onDone = submit)
-            if (state.fieldErrors.containsKey(PasswordField.CODE)) {
-                Text(stringResource(R.string.ui_recovery_code_error), style = FinTheme.typography.caption, color = FinTheme.colors.red)
-            }
-            if (!state.newCodeRequired) {
-                Text(stringResource(R.string.recovery_code_remaining, state.codeSeconds / 60, state.codeSeconds % 60),
-                    style = FinTheme.typography.caption, color = FinTheme.colors.muted)
-            }
-            state.debugHint?.let { Text(it, style = FinTheme.typography.caption, color = FinTheme.colors.muted) }
-        }
-        RecoveryFeedback(state)
-        FinButton(text = if (state.verifyRetrySeconds > 0) stringResource(R.string.recovery_verify_wait, state.verifyRetrySeconds)
+        onBack = { if (!state.working) onBack() },
+        bottom = {
+            FinButton(text = if (state.verifyRetrySeconds > 0) stringResource(R.string.recovery_verify_wait, state.verifyRetrySeconds)
             else stringResource(R.string.ui_onboarding_continue), onClick = submit, enabled = !state.verifyBlocked,
-            loading = state.working && state.operation == RecoveryOperation.VERIFY)
-        Text(stringResource(R.string.ui_recovery_code_no_code), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
-        FinButton(text = if (state.resendSeconds > 0) stringResource(R.string.recovery_resend_wait, state.resendSeconds)
-            else stringResource(R.string.ui_recovery_code_resend), onClick = { focus.clearFocus(); onResend() },
-            enabled = !state.requestBlocked, loading = state.working && state.operation == RecoveryOperation.REQUEST,
-            style = FinButtonStyle.Secondary)
+                loading = state.working && state.operation == RecoveryOperation.VERIFY)
+        }) {
+        FinScreenHint(stringResource(R.string.ui_recovery_code_hint))
+        Text(state.email, modifier = Modifier.fillMaxWidth(), style = FinTheme.typography.label.copy(fontWeight = FontWeight.Normal),
+            color = FinTheme.colors.navy, textAlign = TextAlign.Center)
+        CodeInput(code = state.code, isError = codeError, enabled = editable, focusRequester = focusRequester,
+            onCodeChange = { onEdit(PasswordField.CODE, it) }, onDone = submit)
+        if (state.fieldErrors.containsKey(PasswordField.CODE)) {
+            Text(stringResource(R.string.ui_recovery_code_error), style = FinTheme.typography.caption, color = FinTheme.colors.red)
+        }
+        if (!state.newCodeRequired) {
+            Text(stringResource(R.string.recovery_code_remaining, state.codeSeconds / 60, state.codeSeconds % 60),
+                style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+        }
+        state.debugHint?.let { Text(it, style = FinTheme.typography.caption, color = FinTheme.colors.muted) }
+        RecoveryFeedback(state)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ui_recovery_code_no_code),
+                style = FinTheme.typography.label.copy(fontWeight = FontWeight.Normal), color = FinTheme.colors.muted)
+            Text(if (state.resendSeconds > 0) stringResource(R.string.recovery_resend_wait, state.resendSeconds)
+            else stringResource(R.string.ui_recovery_code_resend),
+                modifier = Modifier.clip(FinTheme.shapes.r8)
+                    .clickable(enabled = !state.requestBlocked, role = Role.Button) { focus.clearFocus(); onResend() },
+                style = FinTheme.typography.label.copy(fontWeight = FontWeight.Bold),
+                color = if (state.requestBlocked) FinTheme.colors.muted else FinTheme.colors.navy)
+        }
     }
 }
 
@@ -109,7 +118,7 @@ private fun CodeInput(code: String, isError: Boolean, enabled: Boolean, focusReq
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
         decorationBox = { innerTextField ->
             Box {
                 Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
@@ -117,7 +126,7 @@ private fun CodeInput(code: String, isError: Boolean, enabled: Boolean, focusReq
                     repeat(CodeLength) { index ->
                         val active = enabled && focused && index == code.length.coerceAtMost(CodeLength - 1)
                         val borderColor = when { isError -> c.red; active -> c.yellow; else -> c.line }
-                        val borderWidth = if (active || isError) FinDimens.borderFocused else FinDimens.borderWidth
+                        val borderWidth = if (active || isError) 2.dp else FinDimens.borderWidth
                         Box(modifier = Modifier.weight(1f).aspectRatio(0.8f).clip(FinTheme.shapes.r12)
                             .background(c.white).border(borderWidth, borderColor, FinTheme.shapes.r12),
                             contentAlignment = Alignment.Center) {

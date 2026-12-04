@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon_title">Иконка приложения</string>
+    <string name="app_icon_default">По умолчанию</string>
+    <string name="app_icon_monogram">Монограмма FD</string>
+    <string name="app_icon_financial_detective">Финансовый сыщик</string>
+    <string name="app_icon_money_trail">Денежный след</string>
+    <string name="app_icon_night_detective">Ночной детектив</string>
+    <string name="app_icon_launcher_hint">Новая иконка может появиться с задержкой. Если ярлык исчезнет с рабочего стола, добавьте его заново из списка приложений.</string>
+    <string name="app_icon_change_error">Не удалось сменить иконку. Попробуйте ещё раз.</string>
+</resources>

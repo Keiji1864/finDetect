@@ -152,8 +152,7 @@ fun AddTransactionSheet(
                                 options = listOf(false to stringResource(R.string.ui_expenses), true to stringResource(R.string.ui_income)),
                                 selected = state.isIncome, onSelect = { if (!saving) onType(it) })
                         } else SheetTitle(editTitleResource ?: if (state.isIncome) R.string.ui_add_income_title else R.string.ui_add_expense_title)
-                        val amountColor = if (isEditing && state.isIncome) FinTheme.colors.green else FinTheme.colors.navy
-                        TransactionAmountField(state, onAmount, amountColor)
+                        TransactionAmountField(state, onAmount)
                         FinSelectField(stringResource(R.string.ui_category), state.selectedCategory?.displayName().orEmpty(),
                             onClick = { if (!saving) onPicker(TransactionPicker.CATEGORY) }, placeholder = stringResource(R.string.ui_choose_category))
                         FinSelectField(stringResource(R.string.ui_account), state.selectedAccount?.account?.displayName().orEmpty(),
@@ -175,12 +174,10 @@ fun AddTransactionSheet(
                         if (state.accountsError || state.categoriesError || state.settingsError) RetryNotice(onRetry)
                         state.saveError?.let { ErrorText(it.messageResource()) }
                         errorContent?.invoke()
-                        FinButton(stringResource(R.string.ui_save), onSave, enabled = saveEnabled, loading = state.saving)
+                        // Редактирование сохраняется автоматически при закрытии шторки, поэтому кнопок «Сохранить» и «Закрыть» нет.
+                        if (!isEditing) FinButton(stringResource(R.string.ui_save), onSave, enabled = saveEnabled, loading = state.saving)
                         if (onDelete != null) FinButton(stringResource(R.string.transaction_delete), onDelete,
                             style = FinButtonStyle.Danger, enabled = deleteEnabled && !state.saving)
-                        if (isEditing) {
-                            FinButton(stringResource(R.string.ui_close), onDismiss, style = FinButtonStyle.Secondary, enabled = !state.saving)
-                        }
                     }
                 }
             }
@@ -192,41 +189,58 @@ fun AddTransactionSheet(
 }
 
 @Composable
-private fun TransactionAmountField(state: AddTransactionUiState, onAmount: (String) -> Unit, amountColor: Color) {
+private fun TransactionAmountField(state: AddTransactionUiState, onAmount: (String) -> Unit) {
     val colors = FinTheme.colors
     val currency = state.selectedAccount?.account?.currency ?: state.displayCurrency?.name
     val symbol = currency?.let(::currencySymbol).orEmpty()
     val zero = stringResource(R.string.ui_zero)
     val amountPresentation = remember(symbol, zero, colors.muted) {
         VisualTransformation { input ->
+            // Тысячи разделяются пробелом только на экране, в самом значении поля пробелов нет.
+            val text = input.text
+            val integerLength = text.indexOfFirst { !it.isDigit() }.let { if (it < 0) text.length else it }
+            val separators = thousandsSeparatorPositions(integerLength)
+            val grouped = buildString {
+                text.forEachIndexed { index, char ->
+                    if (index in separators) append(ThousandsSeparator)
+                    append(char)
+                }
+            }
             val displayText = buildAnnotatedString {
-                append(input)
+                append(grouped)
+                // Валюта серая и отделена от суммы узким пробелом.
                 withStyle(SpanStyle(color = colors.muted)) {
                     if (input.isEmpty()) append(zero)
-                    append(symbol)
+                    if (symbol.isNotEmpty()) {
+                        append(CurrencySpace)
+                        append(symbol)
+                    }
                 }
             }
             // Keep the currency and placeholder out of the editable amount.
             TransformedText(displayText, object : OffsetMapping {
-                override fun originalToTransformed(offset: Int): Int = offset
+                override fun originalToTransformed(offset: Int): Int =
+                    offset + separators.count { it <= offset }
 
-                override fun transformedToOriginal(offset: Int): Int =
-                    offset.coerceAtMost(input.length)
+                override fun transformedToOriginal(offset: Int): Int {
+                    // k-й разделитель стоит в отображаемом тексте на позиции (индекс символа + k).
+                    val before = separators.withIndex().count { (k, index) -> index + k < offset }
+                    return (offset - before).coerceIn(0, text.length)
+                }
             })
         }
     }
 
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.ui_amount), style = FinTheme.typography.caption, color = colors.muted)
         BasicTextField(
             value = state.amount,
-            onValueChange = onAmount,
+            onValueChange = { onAmount(normalizeAmountInput(it)) },
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.saving,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = FinTheme.typography.amountInput.copy(
-                color = amountColor,
+                color = colors.navy,
                 textAlign = TextAlign.Center,
                 textDirection = TextDirection.Ltr,
             ),
@@ -236,6 +250,21 @@ private fun TransactionAmountField(state: AddTransactionUiState, onAmount: (Stri
         if (state.amount.isNotEmpty() && !state.amountValid) ErrorText(R.string.transaction_amount_error)
     }
 }
+
+
+private const val CurrencySpace = '\u2009'
+
+/** Копейки вводятся через точку: запятая заменяется, лишние символы и вторая точка отбрасываются. */
+private fun normalizeAmountInput(raw: String): String {
+    val cleaned = raw.replace(',', '.').filter { it.isDigit() || it == '.' }
+    val dot = cleaned.indexOf('.')
+    return if (dot < 0) cleaned else cleaned.substring(0, dot + 1) + cleaned.substring(dot + 1).replace(".", "")
+}
+private const val ThousandsSeparator = '\u00A0'
+
+/** Индексы цифр целой части, перед которыми ставится разделитель тысяч: «50000» -> [2]. */
+private fun thousandsSeparatorPositions(integerLength: Int): List<Int> =
+    (1 until integerLength).filter { (integerLength - it) % 3 == 0 }
 
 @Composable
 private fun SheetTitle(@StringRes resource: Int) {

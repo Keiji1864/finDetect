@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_finance_read_error">Could not load your financial data. Try again.</string>
-    <string name="home_budget_spent">Spent today %1$s</string>
-    <string name="home_budget_recommended">Daily recommendation %1$s</string>
-    <string name="home_budget_overspent">%1$s over the recommendation</string>
+    <string name="home_budget_spent">Spent %1$s</string>
+    <string name="home_budget_recommended">Daily limit %1$s</string>
+    <string name="home_budget_overspent">%1$s over recommended limit</string>
     <string name="home_clue_label">Clue</string>
     <string name="home_clue_suspect">Suspect · %1$s</string>
     <string name="home_clue_increase">+%1$s</string>

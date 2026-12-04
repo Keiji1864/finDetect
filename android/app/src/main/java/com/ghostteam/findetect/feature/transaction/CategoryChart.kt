@@ -3,62 +3,47 @@ package com.ghostteam.findetect.feature.transaction
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinCard
 import com.ghostteam.findetect.core.designsystem.theme.CategoryChartColor
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
-import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.designsystem.theme.categoryChartColors
+import com.ghostteam.findetect.core.util.currencySymbol
 import com.ghostteam.findetect.core.util.formatMoney
 import com.ghostteam.findetect.domain.model.Category
 import com.ghostteam.findetect.domain.model.CategoryNames
 import com.ghostteam.findetect.domain.model.CategoryTotal
 import java.math.BigDecimal
 import java.math.MathContext
-import kotlin.math.atan2
 
-private val SelectedRingStroke = 24.dp
-private val RingStroke = 19.dp
-private val LegendMaxHeight = 184.dp
+private val RingDiameter = 132.dp
+private val RingStroke = 21.dp
 
 internal data class ChartCategoryGroup(val members: List<CategoryTotal>, val isOther: Boolean) {
     val id = if (isOther) "other" else "category/" + members.single().category.id
@@ -69,11 +54,11 @@ internal data class ChartCategoryGroup(val members: List<CategoryTotal>, val isO
     fun label() = if (isOther) stringResource(R.string.chart_other_categories) else members.single().category.localizedName()
 }
 
-internal fun chartCategoryGroups(categories: List<CategoryTotal>): List<ChartCategoryGroup> {
+internal fun chartCategoryGroups(categories: List<CategoryTotal>, individualLimit: Int = 4): List<ChartCategoryGroup> {
     val ranked = categories.sortedWith(compareByDescending<CategoryTotal> { it.amount }.thenBy { it.category.id })
     return buildList {
-        ranked.take(4).forEach { add(ChartCategoryGroup(listOf(it), isOther = false)) }
-        if (ranked.size > 4) add(ChartCategoryGroup(ranked.drop(4), isOther = true))
+        ranked.take(individualLimit).forEach { add(ChartCategoryGroup(listOf(it), isOther = false)) }
+        if (ranked.size > individualLimit) add(ChartCategoryGroup(ranked.drop(individualLimit), isOther = true))
     }
 }
 
@@ -83,7 +68,10 @@ private data class CategorySlice(
     val color: CategoryChartColor,
 )
 
-/** Кольцо и легенда выбирают одну категорию и показывают её сумму в центре. */
+/**
+ * Диаграмма категорий (Figma «Аналитика расходов/доходов»): кольцо 132 dp без зазоров, в центре символ валюты,
+ * справа легенда «Название · 50%». На узком экране или при крупном шрифте легенда уходит под кольцо.
+ */
 @Composable
 fun CategoryChart(categories: List<CategoryTotal>, total: BigDecimal, currency: String) {
     if (categories.isEmpty() || total.signum() <= 0) return
@@ -95,14 +83,6 @@ fun CategoryChart(categories: List<CategoryTotal>, total: BigDecimal, currency: 
             CategorySlice(group, sweep, palette[index])
         }
     }
-    val isIncome = categories.first().category.isIncome
-    var selectedId by rememberSaveable(currency, isIncome) { mutableStateOf<String?>(null) }
-    val selected = slices.firstOrNull { it.group.id == selectedId } ?: slices.first()
-    val displayedId = selected.group.id
-    LaunchedEffect(selectedId, displayedId) {
-        if (selectedId != null && selectedId != displayedId) selectedId = null
-    }
-    val onSelect: (String) -> Unit = { selectedId = it }
     val fontScale = LocalDensity.current.fontScale
 
     FinCard {
@@ -110,180 +90,99 @@ fun CategoryChart(categories: List<CategoryTotal>, total: BigDecimal, currency: 
             if (maxWidth >= 274.dp && fontScale <= 1.3f) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CategoryRing(slices, selected, currency, 148.dp, onSelect)
-                    CategoryLegend(slices, displayedId, onSelect, Modifier.weight(1f))
+                    CategoryRing(slices, currency)
+                    CategoryLegend(slices, currency, Modifier.weight(1f))
                 }
             } else {
-                val diameter = minOf(maxWidth, 176.dp)
                 Column(
                     Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(FinSpacing.s),
+                    verticalArrangement = Arrangement.spacedBy(FinSpacing.l),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    CategoryRing(slices, selected, currency, diameter, onSelect)
-                    CategoryLegend(slices, displayedId, onSelect, Modifier.fillMaxWidth())
+                    CategoryRing(slices, currency)
+                    CategoryLegend(slices, currency, Modifier.fillMaxWidth())
                 }
             }
         }
     }
 }
 
+/** Только рисунок: суммы и проценты читает легенда, поэтому для озвучки кольцо пропускается. */
 @Composable
-private fun CategoryRing(
-    slices: List<CategorySlice>,
-    selected: CategorySlice,
-    currency: String,
-    diameter: Dp,
-    onSelect: (String) -> Unit,
-) {
-    val colors = FinTheme.colors
-    val type = FinTheme.typography
-    val latestSelect by rememberUpdatedState(onSelect)
-    val locale = LocalConfiguration.current.locales[0]
-    val name = selected.group.label()
-    val value = formatMoney(selected.group.amount, currency, locale)
-    val description = stringResource(R.string.transactions_chart_selection, name, value)
-
-    Box(
-        modifier = Modifier.size(diameter).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(
-            Modifier.fillMaxSize().pointerInput(slices) {
-                detectTapGestures { point ->
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val distance = (point - center).getDistance()
-                    val radius = minOf(size.width, size.height) / 2f
-                    if (distance < radius - SelectedRingStroke.toPx() || distance > radius) return@detectTapGestures
-                    val angle = (Math.toDegrees(atan2((point.y - center.y).toDouble(), (point.x - center.x).toDouble())) + 450) % 360
-                    var end = 0f
-                    val target = slices.firstOrNull {
-                        end += it.sweep
-                        angle < end
-                    } ?: slices.last()
-                    latestSelect(target.group.id)
-                }
-            },
-        ) {
-            val maxStroke = SelectedRingStroke.toPx()
-            val arcSize = Size(size.width - maxStroke, size.height - maxStroke)
-            val topLeft = Offset(maxStroke / 2f, maxStroke / 2f)
+private fun CategoryRing(slices: List<CategorySlice>, currency: String) {
+    Box(Modifier.size(RingDiameter).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = RingStroke.toPx()
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(stroke / 2f, stroke / 2f)
             var start = -90f
             slices.forEach { slice ->
-                val gap = if (slices.size == 1) 0f else minOf(0.9f, slice.sweep * 0.15f)
-                val angle = start + gap
-                val sweep = slice.sweep - 2 * gap
-                val stroke = if (slice == selected) maxStroke else RingStroke.toPx()
-                if (sweep > 0f) {
-                    if (slice.color.outlined) {
-                        drawArc(colors.muted, angle, sweep, false, topLeft, arcSize, style = Stroke(stroke))
-                    }
-                    val fillWidth = if (slice.color.outlined) stroke - 2.dp.toPx() else stroke
-                    drawArc(slice.color.fill, angle, sweep, false, topLeft, arcSize, style = Stroke(fillWidth))
-                }
+                drawArc(slice.color.fill, start, slice.sweep, false, topLeft, arcSize, style = Stroke(stroke))
                 start += slice.sweep
             }
         }
-        Column(
-            Modifier.width((diameter - SelectedRingStroke * 2 - FinSpacing.s).coerceAtLeast(0.dp))
-                .clearAndSetSemantics {},
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BasicText(
-                name,
-                style = type.caption.copy(color = colors.navy, textAlign = TextAlign.Center),
-                autoSize = TextAutoSize.StepBased(minFontSize = type.axis.fontSize, maxFontSize = type.caption.fontSize),
-                softWrap = false,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            BasicText(
-                value,
-                style = type.subheading.copy(
-                    color = colors.navy,
-                    textAlign = TextAlign.Center,
-                    lineHeight = TextUnit.Unspecified,
-                ),
-                autoSize = TextAutoSize.StepBased(minFontSize = type.caption.fontSize, maxFontSize = type.subheading.fontSize),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(currencySymbol(currency), style = FinTheme.typography.heading, color = FinTheme.colors.muted)
     }
 }
 
 @Composable
-private fun CategoryLegend(
-    slices: List<CategorySlice>,
-    selectedId: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier,
-) {
+private fun CategoryLegend(slices: List<CategorySlice>, currency: String, modifier: Modifier = Modifier) {
     val colors = FinTheme.colors
-    val type = FinTheme.typography
-    val shape = FinTheme.shapes.r8
-    val state = rememberLazyListState()
-    val selectedIndex = slices.indexOfFirst { it.group.id == selectedId }
-    LaunchedEffect(selectedId, selectedIndex) {
-        val layout = state.layoutInfo
-        val fullyVisible = layout.visibleItemsInfo.any {
-            it.index == selectedIndex && it.offset >= layout.viewportStartOffset &&
-                it.offset + it.size <= layout.viewportEndOffset
-        }
-        if (selectedIndex >= 0 && !fullyVisible) state.animateScrollToItem(selectedIndex)
-    }
-    val indicator = state.scrollIndicatorState
-    LazyColumn(
-        modifier = modifier.heightIn(max = LegendMaxHeight).drawWithContent {
-            drawContent()
-            val viewport = indicator?.viewportSize ?: return@drawWithContent
-            val content = indicator.contentSize
-            val offset = indicator.scrollOffset
-            if (viewport <= 0 || content <= viewport || content == Int.MAX_VALUE || offset == Int.MAX_VALUE) {
-                return@drawWithContent
-            }
-            val width = 2.dp.toPx()
-            val height = (size.height * viewport / content).coerceIn(minOf(16.dp.toPx(), size.height), size.height)
-            val progress = (offset.toFloat() / (content - viewport)).coerceIn(0f, 1f)
-            drawRoundRect(
-                color = colors.muted,
-                topLeft = Offset(if (layoutDirection == LayoutDirection.Ltr) size.width - width else 0f,
-                    (size.height - height) * progress),
-                size = Size(width, height),
-                cornerRadius = CornerRadius(width / 2f),
-            )
-        }.padding(end = FinSpacing.xs).selectableGroup(),
-        state = state,
-    ) {
-        items(slices, key = { it.group.id }) { slice ->
+    val locale = LocalConfiguration.current.locales[0]
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        slices.forEach { slice ->
             val group = slice.group
-            val selected = group.id == selectedId
+            val label = group.label()
+            val description = stringResource(
+                R.string.chart_legend_item_description,
+                label,
+                formatMoney(group.amount, currency, locale),
+                stringResource(R.string.ui_percentage, group.percentage),
+            )
             Row(
-                Modifier.fillMaxWidth().heightIn(min = FinDimens.buttonHeight).clip(shape)
-                    .background(if (selected) colors.cream else Color.Transparent)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(group.id) })
-                    .padding(horizontal = FinSpacing.xs, vertical = FinSpacing.s),
+                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
             ) {
-                val dot = Modifier.size(10.dp).background(slice.color.fill, FinTheme.shapes.round)
-                Box(if (slice.color.outlined) dot.border(FinDimens.borderWidth, colors.muted, FinTheme.shapes.round) else dot)
+                Box(Modifier.size(10.dp).background(slice.color.fill, FinTheme.shapes.round))
+                // Название категории
                 Text(
-                    group.label(),
-                    Modifier.weight(1f),
-                    style = if (selected) type.captionMedium else type.caption,
+                    label,
+                    modifier = Modifier.weight(1f),
+                    style = FinTheme.typography.caption,
                     color = colors.navy,
                     maxLines = 1,
-                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(stringResource(R.string.ui_percentage, group.percentage), style = type.caption, color = colors.navy)
+
+                // Процент
+                Text(
+                    "· ${group.percentage}%",
+                    style = FinTheme.typography.caption,
+                    color = colors.navy,
+                    maxLines = 1,
+                )
             }
         }
     }
+}
+
+/** Макет Figma «Расходы»: 24 850 ₽ — Продукты 50%, Кафе 20%, Транспорт 15%, Другое 15%. */
+@Preview(showBackground = true, widthDp = 362, locale = "ru")
+@Composable
+private fun CategoryChartFigmaPreview() {
+    fun expense(id: String, key: String, name: String, amount: String, share: Int) =
+        CategoryTotal(Category(id, key, CategoryNames(name, name), "cash", false), BigDecimal(amount), share)
+    val categories = listOf(
+        expense("products", "products", "Продукты", "12425", 50),
+        expense("cafe", "cafe", "Кафе", "4970", 20),
+        expense("transport", "transport", "Транспорт", "3727.5", 15),
+        expense("other", "other", "Другое", "3727.5", 15),
+    )
+    FinDetectTheme { CategoryChart(categories, BigDecimal("24850"), "RUB") }
 }
 
 @Preview(showBackground = true, widthDp = 412, locale = "ru")

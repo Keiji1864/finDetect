@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -74,7 +76,10 @@ private fun FieldContainer(
     }
 }
 
-/** A read-only field whose header expands or collapses inline content. */
+/**
+ * Панель с раскрывающимся пояснением («Как рассчитано», Figma): белая, обводка line, скругление 12.
+ * Свёрнутая — 50 dp, заголовок жирный navy; раскрытая — заголовок приглушённый, ниже [content] с шагом 12.
+ */
 @Composable
 internal fun FinExpandableField(
     label: String,
@@ -85,22 +90,37 @@ internal fun FinExpandableField(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = FinTheme.colors
-    Column(modifier.fieldSurface(colors.line, FinDimens.borderWidth)) {
+    val type = FinTheme.typography
+    val shape = FinTheme.shapes.r12
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.white)
+            .border(FinDimens.borderWidth, colors.line, shape)
+            .padding(FinDimens.borderWidth),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .heightIn(min = if (expanded) FinDimens.buttonHeight else FinDimens.fieldMinHeight)
-                .clickable(role = Role.Button, onClick = onToggle)
-                .padding(horizontal = FinSpacing.l, vertical = FinSpacing.m),
+                .clickable(onClickLabel = action, role = Role.Button, onClick = onToggle)
+                .padding(start = FinSpacing.l, top = FinSpacing.l, end = FinSpacing.l,
+                    bottom = if (expanded) FinSpacing.m else FinSpacing.l),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
         ) {
-            Text(label, Modifier.weight(1f), style = FinTheme.typography.caption, color = colors.muted)
-            Text(action, style = FinTheme.typography.captionMedium, color = colors.navy)
+            Text(
+                label,
+                Modifier.weight(1f),
+                style = if (expanded) type.caption else type.caption.copy(fontWeight = FontWeight.Bold),
+                color = if (expanded) colors.muted else colors.navy,
+            )
+            Text(action, style = type.captionMedium, color = colors.navy)
         }
         if (expanded) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(start = FinSpacing.l, end = FinSpacing.l, bottom = FinSpacing.m),
-                verticalArrangement = Arrangement.spacedBy(FinSpacing.s),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = FinSpacing.l, end = FinSpacing.l, bottom = FinSpacing.l),
+                verticalArrangement = Arrangement.spacedBy(FinSpacing.m),
                 content = content,
             )
         }
@@ -142,6 +162,7 @@ fun FinSelectField(
  * [keyboardActions] lets forms handle IME confirmation with the same guard as their submit button.
  * [showPlaceholderWhenFocused] controls whether the hint remains visible in an empty field during input.
  * [trailing] adds optional content on the right, such as the password visibility toggle.
+ * [trailingOnValueLine] puts [trailing] on the same line as the value (currency sign) instead of the field centre.
  */
 @Composable
 fun FinTextField(
@@ -158,6 +179,7 @@ fun FinTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     showPlaceholderWhenFocused: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    trailingOnValueLine: Boolean = false,
 ) {
     val c = FinTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -176,7 +198,7 @@ fun FinTextField(
                     onValueChange = onValueChange,
                     enabled = enabled,
                     singleLine = singleLine,
-                    textStyle = FinTheme.typography.body.copy(color = c.navy),
+                    textStyle = FinTheme.typography.body.copy(color = if (enabled) c.navy else c.muted),
                     cursorBrush = SolidColor(c.navy),
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions,
@@ -198,7 +220,13 @@ fun FinTextField(
                 )
             }
             if (trailing != null) {
-                Box(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { trailing() }
+                val trailingModifier = if (trailingOnValueLine) {
+                    // Чуть выше строки значения (её нижний отступ 12) и дальше от правого края, чем текст поля.
+                    Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp).height(24.dp)
+                } else {
+                    Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
+                }
+                Box(modifier = trailingModifier, contentAlignment = Alignment.Center) { trailing() }
             }
         }
         if (errorText != null) {

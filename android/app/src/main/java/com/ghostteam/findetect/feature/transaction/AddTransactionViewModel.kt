@@ -23,9 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -104,6 +102,7 @@ class AddTransactionViewModel @Inject constructor(
     ))
     val state = mutableState.asStateFlow()
     private var observers: List<Job> = emptyList()
+    private val loadedCategories = mutableMapOf<Boolean, Result<List<Category>>>()
 
     fun startSession(id: String, mode: AddTransactionMode) {
         if (state.value.sessionId != id) {
@@ -121,6 +120,7 @@ class AddTransactionViewModel @Inject constructor(
 
     fun retryData() {
         stopObserving()
+        loadedCategories.clear()
         mutableState.update { it.copy(accountsLoading = true, categoriesLoading = true,
             accountsError = false, categoriesError = false, settingsError = false, displayCurrency = null) }
         observers = listOf(
@@ -133,24 +133,32 @@ class AddTransactionViewModel @Inject constructor(
                 }.collect { accounts -> mutableState.update { it.copy(accounts = accounts, accountsLoading = false) } }
             },
             viewModelScope.launch {
-                state.map { it.isIncome }.distinctUntilChanged().collectLatest { income ->
-                    mutableState.update { it.copy(categoriesLoading = true) }
-                    categories.observeAvailable(income).catch { error ->
-                        if (error is CancellationException) throw error
-                        mutableState.update { it.copy(categoriesLoading = false, categoriesError = true) }
-                    }.collect { available ->
-                        mutableState.update { it.copy(categories = available, categoriesLoading = false, categoriesError = false) }
-                    }
-                }
-            },
-            viewModelScope.launch {
                 settings.currency.catch { error ->
                     if (error is CancellationException) throw error
                     mutableState.update { it.copy(settingsError = true) }
                 }.collect { currency -> mutableState.update { it.copy(displayCurrency = currency, settingsError = false) } }
             },
-        )
+        ) + when (state.value.mode) {
+            AddTransactionMode.Switchable -> listOf(observeCategories(false), observeCategories(true))
+            AddTransactionMode.Expense, AddTransactionMode.Income -> listOf(observeCategories(state.value.isIncome))
+        }
     }
+
+    private fun observeCategories(income: Boolean): Job = viewModelScope.launch {
+        categories.observeAvailable(income).map { Result.success(it) }.catch { error ->
+            if (error is CancellationException) throw error
+            emit(Result.failure(error))
+        }.collect { result ->
+            loadedCategories[income] = result
+            mutableState.update { if (it.isIncome == income) it.withCategories(result) else it }
+        }
+    }
+
+    private fun AddTransactionUiState.withCategories(result: Result<List<Category>>?) = copy(
+        categories = result?.getOrNull().orEmpty(),
+        categoriesLoading = result == null,
+        categoriesError = result?.isFailure == true,
+    )
 
     private fun edit(change: (AddTransactionUiState) -> AddTransactionUiState) {
         if (state.value.saving || state.value.saved) return
@@ -163,7 +171,8 @@ class AddTransactionViewModel @Inject constructor(
 
     fun changeType(income: Boolean) {
         if (state.value.mode != AddTransactionMode.Switchable || state.value.isIncome == income) return
-        edit { it.copy(isIncome = income, categoryId = null, categories = emptyList(), categoriesLoading = true, picker = null) }
+        val result = loadedCategories[income]
+        edit { it.withCategories(result).copy(isIncome = income, categoryId = null, picker = null) }
     }
 
     fun openPicker(picker: TransactionPicker) = edit { it.copy(picker = picker, pendingAccountId = it.accountId) }

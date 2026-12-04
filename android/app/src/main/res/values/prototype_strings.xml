@@ -6,10 +6,10 @@
     <string name="ui_accounts">Счета</string>
     <string name="ui_analytics">Аналитика</string>
     <string name="ui_settings">Настройки</string>
-    <string name="ui_add_transaction">+ Добавить операцию</string>
-    <string name="ui_add_expense">+ Добавить расход</string>
-    <string name="ui_add_income">+ Добавить доход</string>
-    <string name="ui_add_account">+ Добавить счёт</string>
+    <string name="ui_add_transaction">Добавить операцию</string>
+    <string name="ui_add_expense">Добавить расход</string>
+    <string name="ui_add_income">Добавить доход</string>
+    <string name="ui_add_account">Добавить счёт</string>
     <string name="ui_add_expense_title">Добавить расход</string>
     <string name="ui_add_income_title">Добавить доход</string>
     <string name="ui_zero">0</string>

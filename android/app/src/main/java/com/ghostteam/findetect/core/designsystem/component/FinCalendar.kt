@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -226,7 +227,7 @@ internal fun FinMonthCalendar(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val colors = FinTheme.colors
-    val months = DateFormatSymbols(locale).shortMonths
+    val months = stringArrayResource(R.array.calendar_short_months)
     val start = selectedStart?.let { LocalDate(it.year, it.month, 1) }
     val end = selectedEnd?.let { LocalDate(it.year, it.month, 1) }
     Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.s)) {
@@ -249,7 +250,7 @@ internal fun FinMonthCalendar(
                     val endpoint = month == start || month == end
                     val inside = start != null && end != null && month in start..end
                     CalendarCell(
-                        months[index].trimEnd('.').replaceFirstChar { it.titlecase(locale) },
+                        months[index],
                         month.formatMonth(locale), endpoint || inside, Modifier.weight(1f),
                         when {
                             endpoint -> colors.yellow

@@ -30,6 +30,7 @@ import com.ghostteam.findetect.domain.model.AppCurrency
 import com.ghostteam.findetect.domain.model.BalanceSummary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -58,11 +59,27 @@ import java.math.BigDecimal
 import kotlinx.datetime.Instant
 
 @Composable
-fun AccountsRoute(onOpenAnalytics: () -> Unit = {}, onOpenSettings: () -> Unit = {}, viewModel: AccountsViewModel = hiltViewModel(),
-    editor: AccountEditorViewModel = hiltViewModel()) {
+fun AccountsRoute(
+    onOpenAnalytics: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    viewModel: AccountsViewModel = hiltViewModel(),
+    editor: AccountEditorViewModel = hiltViewModel(),
+    creationRequestId: String? = null,
+    onCreationRequestHandled: (String) -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editorState by editor.state.collectAsStateWithLifecycle()
     val currencySwitch by editor.currencySwitch.collectAsStateWithLifecycle()
+    val creationAvailable = state.currencyReady && !state.isSaving && !state.switchingCurrency &&
+        !editorState.open && currencySwitch == null
+    LaunchedEffect(creationRequestId, state.creationRequestId, state.formOpen, creationAvailable) {
+        val requestId = creationRequestId ?: return@LaunchedEffect
+        if (state.formOpen || state.creationRequestId == requestId) {
+            onCreationRequestHandled(requestId)
+        } else if (creationAvailable) {
+            viewModel.beginCreation(requestId)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         AccountsScreen(state, viewModel::openForm, viewModel::retryRead, viewModel::retryCurrencySwitch, onOpenAnalytics, onOpenSettings,
             onFilterCurrency = viewModel::filterByCurrency,

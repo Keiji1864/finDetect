@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import androidx.compose.ui.unit.Dp
 
 /** Shared four-digit indicator and keypad. PIN digits are never exposed in semantics or saved state. */
 @Composable
@@ -62,8 +63,18 @@ fun FinPinInput(
                         row.forEachIndexed { column, digit ->
                             when {
                                 rowIndex == 3 && column == 0 -> Spacer(Modifier.weight(1f))
-                                rowIndex == 3 && column == 2 -> PinKey(Modifier.weight(1f), enabled, onDelete) {
-                                    Icon(painterResource(R.drawable.ic_pin_backspace), stringResource(R.string.ui_pin_delete), tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp))
+                                rowIndex == 3 && column == 2 -> PinKey(
+                                    Modifier.weight(1f),
+                                    enabled,
+                                    onDelete,
+                                    action = true
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_pin_backspace),
+                                        stringResource(R.string.ui_pin_delete),
+                                        tint = FinTheme.colors.navy,
+                                        modifier = Modifier.size(24.dp)
+                                    )
                                 }
                                 else -> PinKey(Modifier.weight(1f), enabled, { onDigit(digit) }) {
                                     Text(digit.toString(), style = FinTheme.typography.pinDigit, color = FinTheme.colors.navy)
@@ -84,14 +95,14 @@ internal fun PinDots(filled: Int, modifier: Modifier = Modifier) {
         repeat(4) { index ->
             val dot = Modifier.size(20.dp)
             Box(if (index < filled) dot.background(FinTheme.colors.navy, FinTheme.shapes.round)
-                else dot.border(2.dp, FinTheme.colors.navy, FinTheme.shapes.round))
+                else dot.border(3.dp, FinTheme.colors.navy, FinTheme.shapes.round))
         }
     }
 }
 
 @Composable
-internal fun PinKey(modifier: Modifier, enabled: Boolean, onClick: () -> Unit, compact: Boolean = false, action: Boolean = false, content: @Composable () -> Unit) {
-    Box(modifier.height(if (compact) 48.dp else 56.dp).clip(FinTheme.shapes.r12).background(if (action) FinTheme.colors.paper else FinTheme.colors.white)
+internal fun PinKey(modifier: Modifier, enabled: Boolean, onClick: () -> Unit, action: Boolean = false, height: Dp = 56.dp, content: @Composable () -> Unit) {
+    Box(modifier.height(height).clip(FinTheme.shapes.r12).background(if (action) FinTheme.colors.paper else FinTheme.colors.white)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
