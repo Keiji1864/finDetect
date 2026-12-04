@@ -1,0 +1,7 @@
+<resources>
+    <string name="registration_send">Send code</string>
+    <string name="registration_code">Email code</string>
+    <string name="registration_resend">Send a new code</string>
+    <string name="registration_sent">We sent a code to %1$s. It expires in 10 minutes.</string>
+    <string name="registration_invalid">Check the code or request a new one.</string>
+</resources>

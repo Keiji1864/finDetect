@@ -17,10 +17,11 @@ val localProperties = Properties().apply {
 val apiMode = localProperties.getProperty("API_MODE", "remote").trim().lowercase()
 require(apiMode in setOf("mock", "remote")) { "API_MODE must be mock or remote" }
 val configuredBaseUrl = localProperties.getProperty("BASE_URL", "http://10.0.2.2:8080/api/v1").trim().trimEnd('/')
-val releaseUrl = localProperties.getProperty("RELEASE_BASE_URL", "https://localhost/api/v1").trim().trimEnd('/')
-val releaseUri = URI(releaseUrl)
-require(releaseUri.scheme == "https" && releaseUri.host != null && releaseUri.userInfo == null &&
-    releaseUri.query == null && releaseUri.fragment == null) { "RELEASE_BASE_URL must be an HTTPS URL" }
+val productionApiUrl = "https://api.findetect.ru/api/v1"
+val releaseUrl = localProperties.getProperty("RELEASE_BASE_URL", productionApiUrl).trim().trimEnd('/')
+require(releaseUrl == productionApiUrl) {
+    "RELEASE_BASE_URL must point to $productionApiUrl. Use BASE_URL for debug servers."
+}
 val apiUri = runCatching { URI(configuredBaseUrl) }.getOrElse { error("BASE_URL must be a valid URI") }
 require(apiUri.scheme?.lowercase() in setOf("http", "https") && apiUri.host != null &&
     apiUri.userInfo == null && apiUri.query == null && apiUri.fragment == null) { "BASE_URL must be an HTTP(S) API base URL" }

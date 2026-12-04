@@ -113,9 +113,11 @@ class SessionManager @Inject constructor(
         establish(response, false, attempt)
     }
 
-    override suspend fun register(name: String, email: String, password: String) {
+    override suspend fun requestRegistrationCode(email: String) = api.requestCode(email).requestId
+
+    override suspend fun register(name: String, email: String, password: String, requestId: String, code: String) {
         val attempt = onSession { check(restoreFinished); ++generation }
-        val response = api.register(name.trim(), email.trim(), password)
+        val response = api.register(name.trim(), email.trim(), password, requestId, code)
         try { establish(response, true, attempt) }
         catch (error: CancellationException) { throw error }
         catch (error: AuthException) {

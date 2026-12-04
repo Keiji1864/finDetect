@@ -12,6 +12,13 @@ public class ApiErrors {
     record Field(String field,String message) {}
     record ErrorBody(String code,String message,List<Field> details) {}
 
+    @ExceptionHandler(PasswordError.class)
+    public ResponseEntity<ErrorBody> password(PasswordError error) {
+        var response=ResponseEntity.status(error.status).header("Cache-Control","no-store");
+        if (error.retry>0) response.header("Retry-After",Integer.toString(error.retry));
+        return response.body(new ErrorBody(error.code,"Не удалось выполнить запрос",List.of()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorBody> invalid(MethodArgumentNotValidException error) {
         var fields=error.getBindingResult().getFieldErrors().stream()

@@ -174,7 +174,8 @@ private fun AuthNavHost(session: SessionState, onRetry: () -> Unit) {
         composable(Destination.Register.route) {
             val model: AuthViewModel = hiltViewModel()
             val state by model.state.collectAsStateWithLifecycle()
-            RegisterScreen(onBack = { nav.popBackStack() }, onRegister = model::register, state = state,
+            RegisterScreen(onBack = { nav.popBackStack() }, onRegister = model::register, onRequestCode = model::requestRegistrationCode,
+                requestId = model.registrationRequest.collectAsStateWithLifecycle().value, state = state,
                 onFieldChange = model::fieldChanged, onOpenLogin = { email ->
                     nav.getBackStackEntry(Destination.Login.route).savedStateHandle.apply {
                         this[LOGIN_EMAIL] = email

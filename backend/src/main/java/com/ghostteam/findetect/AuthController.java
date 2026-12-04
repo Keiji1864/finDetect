@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class AuthController {
     record Register(@NotBlank @Size(max=50) String name, @NotBlank @Email @Size(max=254) String email,
-                    @NotNull @Size(min=8,max=128) String password) {}
+                    @NotNull @Size(min=8,max=128) String password, @NotNull UUID requestId, @NotNull @Pattern(regexp="[0-9]{6}") String code) {}
     record Login(@NotBlank @Email @Size(max=254) String email, @NotNull @Size(max=128) String password) {}
     record Refresh(@NotBlank @Size(max=128) String refreshToken) {}
     record Rename(@NotBlank @Size(max=50) String name) {}
@@ -28,12 +28,15 @@ public class AuthController {
     private final Secrets secrets = new Secrets();
     private final String dummyHash = secrets.hashPassword(secrets.token());
 
-    public AuthController(JdbcTemplate db) { this.db = db; }
+    private final RegistrationCodes codes;
+    public AuthController(JdbcTemplate db, RegistrationCodes codes) { this.db = db; this.codes = codes; }
 
+    @Transactional(noRollbackFor=PasswordError.class)
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public Result register(@Valid @RequestBody Register input) {
         User user = new User(UUID.randomUUID(), email(input.email()), input.name().strip());
+        codes.consume(user.email(), input.requestId(), input.code());
         try {
             db.update("INSERT INTO users(id,email,name,password_hash) VALUES(?,?,?,?)",
                     user.id(), user.email(), user.name(), secrets.hashPassword(input.password()));
@@ -45,7 +48,7 @@ public class AuthController {
 
     @PostMapping("/auth/login")
     public Result login(@Valid @RequestBody Login input) {
-        var rows = db.queryForList("SELECT id,email,name,password_hash FROM users WHERE email=?", email(input.email()));
+        var rows = db.queryForList("SELECT id,email,name,password_hash FROM users WHERE email=? FOR UPDATE", email(input.email()));
         String hash = rows.isEmpty() ? dummyHash : (String) rows.get(0).get("password_hash");
         if (!secrets.verifyPassword(input.password(), hash) || rows.isEmpty()) throw unauthorized();
         var row = rows.get(0);
@@ -55,6 +58,10 @@ public class AuthController {
 
     @PostMapping("/auth/refresh")
     public Tokens refresh(@Valid @RequestBody Refresh input) {
+        var owners=db.queryForList("SELECT user_id FROM sessions WHERE refresh_hash=?", UUID.class,
+                secrets.digest(input.refreshToken()));
+        if (owners.isEmpty()) throw unauthorized();
+        db.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE",owners.get(0));
         var ids = db.queryForList("""
                 DELETE FROM sessions WHERE refresh_hash=? AND refresh_until>now() RETURNING user_id
                 """, UUID.class, secrets.digest(input.refreshToken()));
