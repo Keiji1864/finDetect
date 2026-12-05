@@ -108,6 +108,7 @@ internal fun AnalyticsChart(
     val density = LocalDensity.current
     val axisWidth = with(density) { tickSizes.maxOf { it.width }.toDp() } + FinSpacing.s
     val halfTickHeight = with(density) { tickSizes.maxOf { it.height }.toDp() / 2 }
+    val dateLabelHeight = maxOf(22.dp, halfTickHeight * 2 + FinSpacing.xs)
     val visibleSlots = timeline.windowSize(index)
 
     FinCard {
@@ -169,7 +170,7 @@ internal fun AnalyticsChart(
                                     AnalyticsPreset.YEARS -> date.year.toString()
                                 }
                                 // Place sparse labels over neighboring empty slots on dense charts.
-                                Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().height(dateLabelHeight), contentAlignment = Alignment.Center) {
                                     if (label.isNotEmpty()) Text(label, Modifier.wrapContentWidth(unbounded = true),
                                         style = axisStyle, color = c.muted, maxLines = 1)
                                 }

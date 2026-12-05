@@ -34,7 +34,7 @@ fun NewPasswordScreen(
     val focus = LocalFocusManager.current
     val submit: () -> Unit = { if (!state.completeBlocked) { focus.clearFocus(); onDone() } }
     val editable = !state.working && !state.restartRequired && !state.outcomeUnknown
-    FinSubScreen(title = stringResource(R.string.ui_recovery_password_title), titleMaxLines = 2,
+    FinSubScreen(title = stringResource(R.string.ui_recovery_password_title),
         onBack = { if (!state.working) onBack() },
         bottom = {
             if (state.outcomeUnknown) {

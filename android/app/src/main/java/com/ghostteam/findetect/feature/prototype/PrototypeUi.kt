@@ -32,18 +32,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
@@ -82,6 +84,8 @@ fun PrototypeScreen(
     val refreshModifier = if (refreshState != null && onRefresh != null) {
         Modifier.pullToRefresh(isRefreshing, refreshState, threshold = RefreshThreshold, onRefresh = onRefresh)
     } else Modifier
+    var actionHeightPx by remember { mutableIntStateOf(0) }
+    val actionInset = with(LocalDensity.current) { actionHeightPx.toDp() }
     Column(modifier.fillMaxSize().background(FinTheme.colors.paper).statusBarsPadding()) {
         MainHeader(title, onSettings, onAnalytics, showLogo, headerAction)
         Box(Modifier.weight(1f).fillMaxWidth().then(refreshModifier)) {
@@ -92,13 +96,13 @@ fun PrototypeScreen(
                     start = FinDimens.screenPadding,
                     end = FinDimens.screenPadding,
                     top = 8.dp,
-                    bottom = if (action != null) FinDimens.floatingPanelContentInset else 16.dp,
+                    bottom = if (action != null) maxOf(FinDimens.floatingPanelContentInset, actionInset) else 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
                 content = content,
             )
             if (action != null) {
-                FinFloatingActionPanel(Modifier.align(Alignment.BottomCenter)) { action() }
+                FinFloatingActionPanel(Modifier.align(Alignment.BottomCenter).onSizeChanged { actionHeightPx = it.height }) { action() }
             }
             if (refreshState != null) {
                 PullToRefreshDefaults.Indicator(
@@ -137,7 +141,7 @@ private fun MainHeader(
             }
         } else {
             Text(stringResource(title), Modifier.weight(1f), style = FinTheme.typography.title,
-                color = FinTheme.colors.navy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = FinTheme.colors.navy)
         }
         action?.invoke()
         IconButton(onClick = { onAnalytics?.invoke() }, enabled = onAnalytics != null, modifier = Modifier.size(40.dp)) {
@@ -226,8 +230,7 @@ fun CategoryChart(isIncome: Boolean) {
 private fun LegendRow(label: String, color: Color, percent: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color))
-        Text(label, Modifier.weight(1f), style = FinTheme.typography.caption, color = FinTheme.colors.navy,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, Modifier.weight(1f), style = FinTheme.typography.caption, color = FinTheme.colors.navy)
         Text(stringResource(R.string.ui_percentage, percent), style = FinTheme.typography.caption, color = FinTheme.colors.navy)
     }
 }

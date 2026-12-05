@@ -114,6 +114,7 @@ fun ProfileScreen(
             value = email,
             onValueChange = {},
             enabled = false,
+            singleLine = false,
             placeholder = email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )

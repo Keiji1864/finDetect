@@ -44,7 +44,7 @@ fun ChangePasswordScreen(
     }
     val editable = !state.working && !state.outcomeUnknown
     BackHandler(enabled = state.working) {}
-    FinSubScreen(title = stringResource(R.string.ui_change_password), titleMaxLines = 2,
+    FinSubScreen(title = stringResource(R.string.ui_change_password),
         onBack = { if (!state.working) onBack() }) {
         Text(stringResource(R.string.password_change_hint), style = FinTheme.typography.body, color = FinTheme.colors.muted)
         FinPasswordField(
