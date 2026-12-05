@@ -40,4 +40,7 @@
     <string name="analytics_preset_year">Год</string>
     <string name="analytics_date_short">%1$d %2$s</string>
     <string name="analytics_date_with_year">%1$s %2$d</string>
+    <string name="analytics_preset_years">Годы</string>
+    <string name="analytics_year_to_date">%1$d · по %2$s</string>
+    <string name="analytics_year_change">К %1$d за тот же период: %2$s%%</string>
 </resources>

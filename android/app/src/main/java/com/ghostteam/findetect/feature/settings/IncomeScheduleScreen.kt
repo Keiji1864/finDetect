@@ -112,7 +112,6 @@ private fun IncomeScheduleForm(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        // Своя шапка: заголовок переносится на две строки, а у FinTopBar высота фиксированная
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -134,7 +133,6 @@ private fun IncomeScheduleForm(
                 text = title,
                 style = FinTheme.typography.title,
                 color = c.navy,
-                maxLines = 2,
                 modifier = Modifier.weight(1f),
             )
         }

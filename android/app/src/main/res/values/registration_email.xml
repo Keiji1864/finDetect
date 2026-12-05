@@ -2,6 +2,18 @@
     <string name="registration_send">Получить код</string>
     <string name="registration_code">Код из письма</string>
     <string name="registration_resend">Отправить код ещё раз</string>
-    <string name="registration_sent">Код отправлен на %1$s. Он действует 10 минут.</string>
+    <string name="registration_sent">Отправили код на</string>
     <string name="registration_invalid">Проверьте код или запросите новый.</string>
+    <string name="registration_confirm_title">Подтвердите почту</string>
+    <string name="registration_confirm_submit">Подтвердить и создать аккаунт</string>
+    <string name="registration_edit_email">Изменить почту</string>
+    <string name="registration_code_validity">Код действует 10 минут</string>
+    <string name="registration_resend_wait">Отправить ещё раз через %1$d с</string>
+    <string name="registration_password_min">Не менее 8 символов</string>
+    <string name="registration_password_letter">Хотя бы одна буква</string>
+    <string name="registration_password_digit">Хотя бы одна цифра</string>
+    <string name="registration_password_match">Пароли совпадают</string>
+    <string name="registration_password_composition">Добавьте хотя бы одну букву и одну цифру</string>
+    <string name="registration_rule_met">Выполнено</string>
+    <string name="registration_rule_pending">Не выполнено</string>
 </resources>

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_temporarily_unavailable">Can’t reach the server. Your data is available offline.</string>
+    <string name="sync_temporarily_unavailable">No connection. The app works offline</string>
 </resources>

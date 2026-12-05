@@ -16,7 +16,6 @@
     <string name="account_deleted">Счёт удалён</string>
     <string name="account_undo">Отменить</string>
     <string name="account_undo_failed">Не удалось восстановить счёт. Время отмены могло истечь.</string>
-    <string name="account_edit_currency_error">Счёт сохранён, но валюту отображения переключить не удалось.</string>
     <string name="account_edit_load_error">Не удалось загрузить счёт. Попробуйте ещё раз.</string>
     <string name="account_edit_save_error">Не удалось сохранить изменения. Введённые данные сохранены, попробуйте ещё раз.</string>
     <string name="account_edit_conflict">Счёт изменился. Обновите данные и проверьте изменения перед сохранением.</string>

@@ -30,7 +30,7 @@ fun StreakScreen(
     onConfirmNoSpending: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    FinSubScreen(title = stringResource(R.string.streak_title), onBack = onBack, titleMaxLines = 2) {
+    FinSubScreen(title = stringResource(R.string.streak_title), onBack = onBack) {
         when {
             state.settingsError -> {
                 Text(stringResource(R.string.settings_read_error), style = FinTheme.typography.label, color = FinTheme.colors.red)

@@ -20,6 +20,7 @@ import com.ghostteam.findetect.core.security.AppLockManager
 import com.ghostteam.findetect.core.security.AppLockState
 import com.ghostteam.findetect.domain.model.*
 import com.ghostteam.findetect.feature.login.LoginScreen
+import com.ghostteam.findetect.feature.register.ConfirmEmailScreen
 import com.ghostteam.findetect.feature.register.RegisterScreen
 import com.ghostteam.findetect.feature.recovery.RecoveryRoute
 import com.ghostteam.findetect.feature.security.AppLockHost
@@ -126,6 +127,16 @@ internal fun SessionNavHost(
 @Composable
 private fun AuthNavHost(session: SessionState, onRetry: () -> Unit) {
     val nav = rememberNavController()
+    fun openLoginAfterRegistration(email: String, accountCreated: Boolean) {
+        nav.getBackStackEntry(Destination.Login.route).savedStateHandle.apply {
+            this[LOGIN_EMAIL] = email
+            this[LOGIN_ACCOUNT_CREATED] = accountCreated
+            this[LOGIN_PASSWORD_RESET] = null
+            this[LOGIN_PREFILL_REVISION] = (get<Long>(LOGIN_PREFILL_REVISION) ?: 0L) + 1L
+        }
+        nav.popBackStack(Destination.Login.route, false)
+    }
+
     NavHost(nav, Destination.Login.route) {
         composable(Destination.Login.route) { entry ->
             val model: AuthViewModel = hiltViewModel()
@@ -171,20 +182,57 @@ private fun AuthNavHost(session: SessionState, onRetry: () -> Unit) {
                     }
                 }, onRetry = if (recovery != null) onRetry else null)
         }
-        composable(Destination.Register.route) {
-            val model: AuthViewModel = hiltViewModel()
+        composable(Destination.Register.route) { entry ->
+            val model: AuthViewModel = hiltViewModel(entry)
             val state by model.state.collectAsStateWithLifecycle()
-            RegisterScreen(onBack = { nav.popBackStack() }, onRegister = model::register, onRequestCode = model::requestRegistrationCode,
-                requestId = model.registrationRequest.collectAsStateWithLifecycle().value, state = state,
-                onFieldChange = model::fieldChanged, onOpenLogin = { email ->
-                    nav.getBackStackEntry(Destination.Login.route).savedStateHandle.apply {
-                        this[LOGIN_EMAIL] = email
-                        this[LOGIN_ACCOUNT_CREATED] = state.accountCreated
-                        this[LOGIN_PASSWORD_RESET] = null
-                        this[LOGIN_PREFILL_REVISION] = (get<Long>(LOGIN_PREFILL_REVISION) ?: 0L) + 1L
-                    }
-                    nav.popBackStack(Destination.Login.route, false)
-                })
+            val form by model.registrationForm.collectAsStateWithLifecycle()
+            val challenge by model.registrationChallenge.collectAsStateWithLifecycle()
+            LaunchedEffect(challenge?.showScreen, state.working) {
+                if (!model.state.value.working && model.registrationChallenge.value?.showScreen == true &&
+                    nav.currentBackStackEntry == entry
+                ) {
+                    nav.navigate(Destination.ConfirmEmail.route) { launchSingleTop = true }
+                }
+            }
+            RegisterScreen(
+                onBack = { nav.popBackStack() },
+                onContinue = model::continueRegistration,
+                form = form,
+                state = state,
+                onEdit = model::editRegistration,
+                onOpenLogin = { openLoginAfterRegistration(it, state.accountCreated) },
+            )
+        }
+        composable(Destination.ConfirmEmail.route) { entry ->
+            val registration = remember(entry) { nav.getBackStackEntry(Destination.Register.route) }
+            val model: AuthViewModel = hiltViewModel(registration)
+            val state by model.state.collectAsStateWithLifecycle()
+            val form by model.registrationForm.collectAsStateWithLifecycle()
+            val challenge by model.registrationChallenge.collectAsStateWithLifecycle()
+            val current = challenge
+            if (current == null) {
+                // In-memory registration data is gone if the process was recreated.
+                LaunchedEffect(entry) {
+                    if (nav.currentBackStackEntry == entry) nav.popBackStack()
+                }
+            } else {
+                val email = form.email.trim()
+                ConfirmEmailScreen(
+                    email = email,
+                    challenge = current,
+                    state = state,
+                    onBack = {
+                        if (!model.state.value.working && nav.currentBackStackEntry == entry) {
+                            model.leaveRegistrationCode()
+                            nav.popBackStack()
+                        }
+                    },
+                    onCodeChange = model::editRegistrationCode,
+                    onResend = model::requestRegistrationCode,
+                    onConfirm = model::confirmRegistration,
+                    onOpenLogin = { openLoginAfterRegistration(email, state.accountCreated) },
+                )
+            }
         }
         composable(Destination.Recovery.route) {
             val login = remember(it) { nav.getBackStackEntry(Destination.Login.route) }

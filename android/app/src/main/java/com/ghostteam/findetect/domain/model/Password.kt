@@ -1,5 +1,7 @@
 package com.ghostteam.findetect.domain.model
 
+internal const val EMAIL_CODE_LENGTH = 6
+
 enum class PasswordField { CURRENT_PASSWORD, NEW_PASSWORD, CONFIRMATION, EMAIL, REQUEST_ID, CODE, RESET_TOKEN }
 
 enum class PasswordFieldError { REQUIRED, LENGTH, MISMATCH, CURRENT_PASSWORD_INVALID, SAME_AS_CURRENT, INVALID_VALUE }
@@ -18,10 +20,16 @@ class PasswordException(
     val outcomeUnknown: Boolean = false,
 ) : Exception(reason.name)
 
-/** The password policy shared by registration and password changes; whitespace is significant. */
+/** Length limits shared by registration and password changes; whitespace is significant. */
 object PasswordValidation {
     const val MIN_LENGTH = 8
     const val MAX_LENGTH = 128
+
+    private val letter = Regex("""\p{L}""")
+    private val digit = Regex("""\p{Nd}""")
+
+    fun hasLetter(value: String): Boolean = letter.containsMatchIn(value)
+    fun hasDigit(value: String): Boolean = digit.containsMatchIn(value)
 
     fun reset(new: String, confirmation: String): Map<PasswordField, PasswordFieldError> = buildMap {
         if (new.isEmpty()) put(PasswordField.NEW_PASSWORD, PasswordFieldError.REQUIRED)

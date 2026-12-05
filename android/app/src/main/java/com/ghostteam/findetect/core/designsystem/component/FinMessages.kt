@@ -131,7 +131,6 @@ internal fun FinSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modi
 private fun FinSnackbarMessage(message: String, onDismiss: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
     val colors = FinTheme.colors
     FinCard(
-        modifier = if (onDismiss != null) Modifier.widthIn(max = 288.dp) else Modifier,
         onClick = onDismiss,
         background = colors.navy,
     ) {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_icon_title">Иконка приложения</string>
+    <string name="app_icon_choose_another">Выбрать другой вариант</string>
     <string name="app_icon_default">По умолчанию</string>
     <string name="app_icon_monogram">Монограмма FD</string>
     <string name="app_icon_financial_detective">Финансовый сыщик</string>

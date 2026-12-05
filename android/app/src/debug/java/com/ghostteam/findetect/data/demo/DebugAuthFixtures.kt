@@ -83,8 +83,9 @@ object DebugAuthFixtures {
                 if (email == "login-offline@example.com") throw IOException("Debug offline")
                 if (registration) {
                     val invalid = buildList {
-                        if (credentials.second.length !in PasswordValidation.MIN_LENGTH..PasswordValidation.MAX_LENGTH)
-                            add(ApiFieldErrorDto("password", "Debug invalid password length"))
+                        if (credentials.second.length !in PasswordValidation.MIN_LENGTH..PasswordValidation.MAX_LENGTH ||
+                            !PasswordValidation.hasLetter(credentials.second) || !PasswordValidation.hasDigit(credentials.second))
+                            add(ApiFieldErrorDto("password", "Debug invalid password"))
                         if (UserNameValidation.error(credentials.third) != null) add(ApiFieldErrorDto("name", "Debug invalid name"))
                     }
                     if (invalid.isNotEmpty()) return error(400, "VALIDATION_ERROR", invalid)

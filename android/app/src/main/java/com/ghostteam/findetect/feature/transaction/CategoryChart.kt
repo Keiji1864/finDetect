@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
@@ -154,8 +153,6 @@ private fun CategoryLegend(slices: List<CategorySlice>, currency: String, modifi
                     modifier = Modifier.weight(1f),
                     style = FinTheme.typography.caption,
                     color = colors.navy,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
 
                 // Процент

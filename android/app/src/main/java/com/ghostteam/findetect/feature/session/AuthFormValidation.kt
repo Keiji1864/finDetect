@@ -21,7 +21,11 @@ object AuthFormValidation {
     fun registration(name: String, email: String, password: String, confirmation: String): Map<AuthField, AuthFieldError> = buildMap {
         UserNameValidation.error(name)?.let { put(AuthField.NAME, it) }
         validateEmail(email)?.let { put(AuthField.EMAIL, it) }
-        if (password.length !in MIN_PASSWORD..MAX_PASSWORD) put(AuthField.PASSWORD, AuthFieldError.PASSWORD_LENGTH)
+        when {
+            password.length !in MIN_PASSWORD..MAX_PASSWORD -> put(AuthField.PASSWORD, AuthFieldError.PASSWORD_LENGTH)
+            !PasswordValidation.hasLetter(password) || !PasswordValidation.hasDigit(password) ->
+                put(AuthField.PASSWORD, AuthFieldError.PASSWORD_COMPOSITION)
+        }
         if (confirmation != password) put(AuthField.CONFIRMATION, AuthFieldError.PASSWORD_MISMATCH)
     }
 

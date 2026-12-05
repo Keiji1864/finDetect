@@ -72,6 +72,7 @@ internal fun AppNavHost(
 ) {
     val sessionUi by sessionModel.state.collectAsStateWithLifecycle()
     val forecastModel: ForecastViewModel = hiltViewModel()
+    val forecast by forecastModel.state.collectAsStateWithLifecycle()
     val start = remember(session.identity) {
         when (session.onboarding) {
             OnboardingStep.INCOME -> Destination.Onboarding.route
@@ -277,12 +278,12 @@ internal fun AppNavHost(
             }
 
             composable(Destination.Home.route) {
-                val forecast by forecastModel.state.collectAsStateWithLifecycle()
                 HomeRoute(
                     userName = session.user.name,
                     forecast = forecast,
                     onOpenForecast = { open(Destination.Forecast) },
                     onRetryForecast = forecastModel::retry,
+                    onRefresh = forecastModel::refresh,
                     onAddTransaction = {
                         openTransaction(AddTransactionMode.Switchable)
                     },
@@ -352,8 +353,7 @@ internal fun AppNavHost(
             }
 
             composable(Destination.Forecast.route) {
-                val state by forecastModel.state.collectAsStateWithLifecycle()
-                ForecastScreen(state, back, forecastModel::retry, { open(Destination.SettingsIncome) },
+                ForecastScreen(forecast, back, forecastModel::retry, { open(Destination.SettingsIncome) },
                     { open(Destination.Accounts) }, forecastModel::save)
             }
 

@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +48,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 
 /**
  * App bar (DESIGN.md 5.10)
@@ -57,10 +61,10 @@ fun FinTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     titleStyle: TextStyle = FinTheme.typography.heading,
-    titleMaxLines: Int = 1,
     highlightBack: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val titleMaxHeight = (LocalConfiguration.current.screenHeightDp.dp / 3).coerceAtLeast(FinDimens.appBarHeight)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -90,8 +94,7 @@ fun FinTopBar(
             text = title,
             style = titleStyle,
             color = FinTheme.colors.navy,
-            modifier = Modifier.weight(1f),
-            maxLines = titleMaxLines,
+            modifier = Modifier.weight(1f).heightIn(max = titleMaxHeight).verticalScroll(rememberScrollState()),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -106,7 +109,7 @@ fun FinTopBar(
 @Composable
 private fun FinTopBarMultilinePreview() {
     FinDetectTheme {
-        FinTopBar(stringResource(R.string.streak_title), onBack = {}, titleStyle = FinTheme.typography.title, titleMaxLines = 2)
+        FinTopBar(stringResource(R.string.streak_title), onBack = {}, titleStyle = FinTheme.typography.title)
     }
 }
 
@@ -149,7 +152,7 @@ fun FinBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(FinDimens.bottomBarHeight)
+                .heightIn(min = FinDimens.bottomBarHeight)
                 .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
         ) {
             tabs.forEach { tab ->
@@ -185,6 +188,7 @@ fun FinBottomBar(
                     }
                     Text(
                         text = tab.label,
+                        textAlign = TextAlign.Center,
                         style = if (active) FinTheme.typography.captionMedium else FinTheme.typography.caption,
                         color = if (active) c.navy else c.muted,
                     )

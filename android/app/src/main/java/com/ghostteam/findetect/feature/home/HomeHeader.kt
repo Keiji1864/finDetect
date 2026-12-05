@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
@@ -55,7 +54,7 @@ internal fun HomeProfileCard(
         ) {
             ProfileAvatar(progress)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
-                Text(userName, style = type.sectionTitle, color = colors.navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(userName, style = type.sectionTitle, color = colors.navy)
                 when {
                     xp == null -> Unit
                     xp.error -> {
