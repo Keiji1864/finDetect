@@ -47,6 +47,7 @@ sealed class Destination(val route: String) {
     data object SettingsGamification : Destination("settings/gamification")
     data object Login : Destination("login")
     data object Register : Destination("register")
+    data object ConfirmEmail : Destination("register/confirm-email")
     data object Recovery : Destination("recovery")
     data object Onboarding : Destination("onboarding")
     data object PinOffer : Destination("onboarding/pin-offer")

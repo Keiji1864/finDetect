@@ -16,7 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class AuthController {
     record Register(@NotBlank @Size(max=50) String name, @NotBlank @Email @Size(max=254) String email,
-                    @NotNull @Size(min=8,max=128) String password, @NotNull UUID requestId, @NotNull @Pattern(regexp="[0-9]{6}") String code) {}
+                    @NotNull @Size(min=8,max=128) @Pattern(regexp="(?s)(?=.*\\p{L})(?=.*\\p{Nd}).*") String password,
+                    @NotNull UUID requestId, @NotNull @Pattern(regexp="[0-9]{6}") String code) {}
     record Login(@NotBlank @Email @Size(max=254) String email, @NotNull @Size(max=128) String password) {}
     record Refresh(@NotBlank @Size(max=128) String refreshToken) {}
     record Rename(@NotBlank @Size(max=50) String name) {}

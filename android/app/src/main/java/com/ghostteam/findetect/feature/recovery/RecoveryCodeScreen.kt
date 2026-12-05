@@ -1,45 +1,27 @@
 package com.ghostteam.findetect.feature.recovery
 
 import android.content.res.Configuration
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
+import com.ghostteam.findetect.core.designsystem.component.FinEmailCodeInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.Role
@@ -47,12 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.ghostteam.findetect.core.designsystem.component.FinScreenHint
 import com.ghostteam.findetect.core.designsystem.component.FinSubScreen
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
-import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.domain.model.PasswordFailure
 import com.ghostteam.findetect.domain.model.PasswordField
-
-private const val CodeLength = 6
 
 /** Code entry is explicit: neither typing the sixth digit nor reaching a deadline sends a request. */
 @Composable
@@ -80,8 +59,15 @@ fun RecoveryCodeScreen(
         FinScreenHint(stringResource(R.string.ui_recovery_code_hint))
         Text(state.email, modifier = Modifier.fillMaxWidth(), style = FinTheme.typography.label.copy(fontWeight = FontWeight.Normal),
             color = FinTheme.colors.navy, textAlign = TextAlign.Center)
-        CodeInput(code = state.code, isError = codeError, enabled = editable, focusRequester = focusRequester,
-            onCodeChange = { onEdit(PasswordField.CODE, it) }, onDone = submit)
+        FinEmailCodeInput(
+            code = state.code,
+            label = stringResource(R.string.registration_code),
+            isError = codeError,
+            enabled = editable,
+            modifier = Modifier.padding(top = 4.dp).focusRequester(focusRequester),
+            onCodeChange = { onEdit(PasswordField.CODE, it) },
+            onDone = submit,
+        )
         if (state.fieldErrors.containsKey(PasswordField.CODE)) {
             Text(stringResource(R.string.ui_recovery_code_error), style = FinTheme.typography.caption, color = FinTheme.colors.red)
         }
@@ -103,42 +89,6 @@ fun RecoveryCodeScreen(
                 color = if (state.requestBlocked) FinTheme.colors.muted else FinTheme.colors.navy)
         }
     }
-}
-
-/** One editable value behind six decorative cells preserves leading zeros and supports paste and IME. */
-@Composable
-private fun CodeInput(code: String, isError: Boolean, enabled: Boolean, focusRequester: FocusRequester,
-    onCodeChange: (String) -> Unit, onDone: () -> Unit) {
-    val c = FinTheme.colors
-    var focused by remember { mutableStateOf(false) }
-    BasicTextField(
-        value = TextFieldValue(code, selection = TextRange(code.length)),
-        onValueChange = { onCodeChange(it.text.filter { digit -> digit in '0'..'9' }.take(CodeLength)) },
-        enabled = enabled,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
-        decorationBox = { innerTextField ->
-            Box {
-                Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.clearAndSetSemantics {}) {
-                    repeat(CodeLength) { index ->
-                        val active = enabled && focused && index == code.length.coerceAtMost(CodeLength - 1)
-                        val borderColor = when { isError -> c.red; active -> c.yellow; else -> c.line }
-                        val borderWidth = if (active || isError) 2.dp else FinDimens.borderWidth
-                        Box(modifier = Modifier.weight(1f).aspectRatio(0.8f).clip(FinTheme.shapes.r12)
-                            .background(c.white).border(borderWidth, borderColor, FinTheme.shapes.r12),
-                            contentAlignment = Alignment.Center) {
-                            val digit = code.getOrNull(index)
-                            if (digit != null) Text(digit.toString(), style = FinTheme.typography.heading, color = c.navy)
-                            else Box(Modifier.size(6.dp).clip(CircleShape).background(c.navy))
-                        }
-                    }
-                }
-            }
-        },
-    )
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 740)
