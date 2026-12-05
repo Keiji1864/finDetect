@@ -68,7 +68,9 @@ def run():
         call("GET", "/me", token=token, expected=401)
         auth = call("POST", "/auth/login", {"email": email, "password": password})
         rotated = call("POST", "/auth/refresh", {"refreshToken": auth["tokens"]["refreshToken"]})
-        call("POST", "/auth/refresh", {"refreshToken": auth["tokens"]["refreshToken"]}, expected=401)
+        replay = call("POST", "/auth/refresh", {"refreshToken": auth["tokens"]["refreshToken"]})
+        assert replay["accessToken"] == rotated["accessToken"]
+        assert replay["refreshToken"] == rotated["refreshToken"]
         token = rotated["accessToken"]
         assert call("GET", "/me", token=token)["name"] == "Новое имя"
         restored = call("POST", "/sync", {"revision": 0, "tables": {}}, token)

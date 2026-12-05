@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.core.designsystem.component.PrivacyPolicyLink
 import com.ghostteam.findetect.core.util.formatDate
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.datetime.LocalDate
@@ -81,6 +82,7 @@ private fun SettingsContent(
         SettingsRow(R.string.ui_settings_reminders, reminderSummary, R.drawable.ic_calendar, onOpenReminders)
         SettingsRow(R.string.ui_settings_gamification, settings?.let { stringResource(if (it.gameElementsEnabled) R.string.settings_enabled else R.string.settings_disabled) } ?: loading,
             R.drawable.ic_trophy, onOpenGamification)
+        PrivacyPolicyLink()
     }
 }
 

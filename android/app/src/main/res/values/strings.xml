@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">FinDetect</string>
+    <string name="privacy_policy">Политика конфиденциальности</string>
+    <string name="privacy_link_error">Не удалось открыть ссылку</string>
 </resources>

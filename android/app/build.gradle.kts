@@ -28,6 +28,15 @@ require(apiUri.scheme?.lowercase() in setOf("http", "https") && apiUri.host != n
 // Existing local configurations used just the server origin; keep them usable with the contract.
 val apiBaseUrl = if (apiUri.path.isNullOrEmpty()) "$configuredBaseUrl/api/v1" else configuredBaseUrl
 
+val privacyPolicyUrl = providers.gradleProperty("PRIVACY_POLICY_URL").orNull
+    ?: localProperties.getProperty("PRIVACY_POLICY_URL", "").trim()
+if (privacyPolicyUrl.isNotEmpty()) {
+    val policyUri = URI(privacyPolicyUrl)
+    require(policyUri.scheme == "https" && policyUri.host != null && policyUri.userInfo == null) {
+        "PRIVACY_POLICY_URL must point to a public HTTPS page."
+    }
+}
+
 android {
     namespace = "com.ghostteam.findetect"
     compileSdk {
@@ -46,6 +55,8 @@ android {
         // Runtime tokens belong to SessionManager; local.properties only selects the transport/address.
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("boolean", "USE_MOCK_API", "false")
+        val policyLiteral = privacyPolicyUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"$policyLiteral\"")
     }
 
     buildTypes {

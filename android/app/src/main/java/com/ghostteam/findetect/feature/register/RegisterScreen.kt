@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.BuildConfig
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.core.designsystem.component.PrivacyPolicyLink
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
 import com.ghostteam.findetect.core.designsystem.component.FinTextField
@@ -140,6 +141,7 @@ fun RegisterScreen(
             PasswordRule(stringResource(R.string.registration_password_match), password == form.confirmation)
         }
         if (feedback != null) Text(feedback, style = FinTheme.typography.caption, color = FinTheme.colors.red)
+        PrivacyPolicyLink()
     }
 }
 

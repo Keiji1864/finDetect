@@ -1,6 +1,7 @@
 package com.ghostteam.findetect.data.sync
 
 import com.ghostteam.findetect.core.di.AuthClient
+import com.ghostteam.findetect.core.network.ApiStatusException
 import com.ghostteam.findetect.core.network.SessionOwner
 import com.ghostteam.findetect.domain.model.SessionIdentity
 import io.ktor.client.HttpClient
@@ -8,8 +9,53 @@ import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.http.*
 import javax.inject.Inject
+import kotlinx.serialization.Serializable
 
 class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthClient private val startup: HttpClient) {
+    @Serializable
+    internal data class Page(
+        val revision: Long,
+        val tables: Map<String, List<WireRow>>,
+        val nextSection: Int? = null,
+        val nextAfter: String? = null,
+    )
+
+    internal fun paged(owner: SessionIdentity) = Paged(client) { attributes.put(SessionOwner, owner) }
+    internal fun initialPaged(token: String) = Paged(startup) { bearerAuth(token) }
+
+    internal class Paged(
+        private val client: HttpClient,
+        private val authorize: HttpRequestBuilder.() -> Unit,
+    ) {
+        suspend fun page(revision: Long, snapshot: Long? = null, section: Int = 0, after: String? = null): Page? {
+            val response = try {
+                client.get("sync/page") {
+                    authorize()
+                    parameter("revision", revision)
+                    if (snapshot != null) parameter("snapshot", snapshot)
+                    parameter("section", section)
+                    if (after != null) parameter("after", after)
+                }
+            } catch (error: ApiStatusException) {
+                if (error.status == 404 && snapshot == null) return null
+                throw error
+            }
+            if (response.status == HttpStatusCode.NotFound && snapshot == null) return null
+            check(response.status == HttpStatusCode.OK)
+            return response.body()
+        }
+
+        suspend fun push(data: Changes): Changes {
+            val response = client.post("sync/push") {
+                authorize()
+                contentType(ContentType.Application.Json)
+                setBody(data)
+            }
+            check(response.status == HttpStatusCode.OK)
+            return response.body()
+        }
+    }
+
     internal suspend fun exchange(data: Changes, owner: SessionIdentity): Changes = client.post("sync") {
         attributes.put(SessionOwner,owner)
         contentType(ContentType.Application.Json)

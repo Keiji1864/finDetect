@@ -31,6 +31,7 @@ public class ApiErrors {
         String code=switch(error.getStatusCode().value()) {
             case 401 -> "UNAUTHORIZED";
             case 409 -> "CONFLICT";
+            case 413 -> "PAYLOAD_TOO_LARGE";
             default -> "INVALID_REQUEST";
         };
         return ResponseEntity.status(error.getStatusCode()).body(new ErrorBody(code,code,List.of()));
