@@ -15,7 +15,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 
 @Composable
 fun AchievementsScreen(state: AchievementsScreenState, onBack: () -> Unit, onRetry: () -> Unit) {
-    FinSubScreen(title = stringResource(R.string.achievements_title), onBack = onBack, titleMaxLines = 2) {
+    FinSubScreen(title = stringResource(R.string.achievements_title), onBack = onBack) {
         val content = state.achievements
         val progress = content.progress
         when {

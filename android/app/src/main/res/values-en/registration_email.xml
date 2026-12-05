@@ -2,6 +2,18 @@
     <string name="registration_send">Send code</string>
     <string name="registration_code">Email code</string>
     <string name="registration_resend">Send a new code</string>
-    <string name="registration_sent">We sent a code to %1$s. It expires in 10 minutes.</string>
+    <string name="registration_sent">We sent a code to</string>
     <string name="registration_invalid">Check the code or request a new one.</string>
+    <string name="registration_confirm_title">Confirm your email</string>
+    <string name="registration_confirm_submit">Confirm and create account</string>
+    <string name="registration_edit_email">Change email</string>
+    <string name="registration_code_validity">The code expires in 10 minutes</string>
+    <string name="registration_resend_wait">Send again in %1$d s</string>
+    <string name="registration_password_min">At least 8 characters</string>
+    <string name="registration_password_letter">At least one letter</string>
+    <string name="registration_password_digit">At least one digit</string>
+    <string name="registration_password_match">Passwords match</string>
+    <string name="registration_password_composition">Add at least one letter and one digit</string>
+    <string name="registration_rule_met">Met</string>
+    <string name="registration_rule_pending">Not met</string>
 </resources>

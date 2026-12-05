@@ -112,7 +112,6 @@ private fun CategorySettingsContent(
     FinLazySubScreen(
         title = stringResource(R.string.category_settings_title),
         onBack = { if (!state.saving) onBack() },
-        titleMaxLines = 2,
     ) {
         item(key = "editor") {
             Column(verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap)) {

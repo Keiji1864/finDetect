@@ -58,7 +58,9 @@ class AuthApi @Inject constructor(@AuthClient private val client: HttpClient, pr
                 field?.let { it to AuthFieldError.INVALID_VALUE }
             }.toMap()
             throw when (response.status.value) {
-                400 -> AuthException(AuthFailure.VALIDATION, fieldErrors = fields)
+                400 -> if (path == "auth/register" && error?.code == "REGISTRATION_CODE_INVALID") {
+                    AuthException(AuthFailure.REGISTRATION_CODE_INVALID)
+                } else AuthException(AuthFailure.VALIDATION, fieldErrors = fields)
                 401, 403 -> AuthException(AuthFailure.INVALID_CREDENTIALS)
                 409 -> AuthException(AuthFailure.EMAIL_TAKEN, fieldErrors = mapOf(AuthField.EMAIL to AuthFieldError.EMAIL_TAKEN))
                 429 -> AuthException(AuthFailure.RATE_LIMITED, retryAfterSeconds = response.headers[HttpHeaders.RetryAfter]

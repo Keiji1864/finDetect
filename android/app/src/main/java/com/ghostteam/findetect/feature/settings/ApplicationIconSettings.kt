@@ -53,7 +53,7 @@ internal fun ApplicationIconSettings() {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
     val scope = rememberCoroutineScope()
-    var expanded by rememberSaveable { mutableStateOf(preview) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(if (preview) ApplicationIcon.DEFAULT else null) }
     var busy by remember { mutableStateOf(!preview) }
     var failed by remember { mutableStateOf(false) }
@@ -116,31 +116,29 @@ private fun ApplicationIconCard(
     val typography = FinTheme.typography
     val arrowAngle by animateFloatAsState(if (expanded) 90f else -90f, label = "appIconChevron")
 
-    FinCard {
+    FinCard(borderColor = colors.line) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                Modifier.fillMaxWidth().heightIn(min = FinDimens.rowIconTile)
                     .clip(shapes.r12).clickable(role = Role.Button, onClick = onExpand),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(FinSpacing.m),
             ) {
-                Text(
-                    text = stringResource(R.string.app_icon_title),
-                    modifier = Modifier.weight(1f),
-                    style = typography.label,
-                    color = colors.navy,
-                )
-                if (selected != null) ApplicationIconImage(selected, Modifier.size(FinDimens.smallTile))
+                ApplicationIconImage(selected ?: ApplicationIcon.DEFAULT, Modifier.size(FinDimens.rowIconTile))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+                    Text(stringResource(R.string.app_icon_title), style = typography.label, color = colors.navy)
+                    Text(stringResource(R.string.app_icon_choose_another), style = typography.caption, color = colors.muted)
+                }
                 Icon(
                     painterResource(R.drawable.ic_back),
                     contentDescription = null,
                     modifier = Modifier.size(16.dp).rotate(arrowAngle),
-                    tint = colors.muted,
+                    tint = colors.navy,
                 )
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.s)) {
+                Column(Modifier.padding(top = FinSpacing.m), verticalArrangement = Arrangement.spacedBy(FinSpacing.s)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs),

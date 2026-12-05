@@ -5,7 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
@@ -14,6 +14,7 @@ import com.ghostteam.findetect.core.designsystem.component.PinKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -122,20 +123,20 @@ private fun PinUnlockContent(
         val viewport = maxHeight
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .height(viewport.coerceAtLeast(PinUnlockMinHeight)).padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = viewport.coerceAtLeast(PinUnlockMinHeight)).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.fillMaxWidth().weight(PinTopSpacerWeight)) {
+            Box(Modifier.fillMaxWidth()) {
                 Icon(painterResource(R.drawable.ic_findetective), stringResource(R.string.app_name),
                     modifier = Modifier.padding(start = 8.dp, top = 10.dp).size(width = 141.dp, height = 30.dp),
                     tint = FinTheme.colors.navy)
             }
+            Spacer(Modifier.weight(PinTopSpacerWeight))
             Text(stringResource(R.string.pin_enter_to_unlock), Modifier.fillMaxWidth(),
                 style = FinTheme.typography.heading, color = FinTheme.colors.navy, textAlign = TextAlign.Center)
             PinDots(state.filled, Modifier.padding(vertical = 16.dp))
-            Column(Modifier.fillMaxWidth().weight(PinFillerWeight), horizontalAlignment = Alignment.CenterHorizontally) {
-                PinFeedback(state)
-            }
+            PinFeedback(state)
+            Spacer(Modifier.weight(PinFillerWeight))
             Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("123", "456", "789", "<0>").forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

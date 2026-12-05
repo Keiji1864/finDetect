@@ -42,6 +42,7 @@ fun HomeScreen(
     forecast: ForecastState,
     onOpenForecast: () -> Unit = {},
     onRetryForecast: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onAddTransaction: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenStreak: () -> Unit = {},
@@ -61,6 +62,8 @@ fun HomeScreen(
         showLogo = true,
         onSettings = onOpenSettings,
         onAnalytics = onOpenAnalytics,
+        onRefresh = onRefresh,
+        isRefreshing = forecast.refreshing,
         headerAction = {
             if (showGame) {
                 HomeStreakChip(

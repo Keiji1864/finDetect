@@ -168,6 +168,7 @@ fun AddTransactionSheet(
                         FinSelectField(stringResource(R.string.ui_date), state.date.formatDate(LocalConfiguration.current.locales[0]),
                             onClick = { if (!saving) onPicker(TransactionPicker.DATE) })
                         FinTextField(stringResource(R.string.ui_comment), state.comment, onComment, enabled = !state.saving,
+                            singleLine = false,
                             placeholder = stringResource(R.string.ui_optional),
                             errorText = if (state.comment.length > 200) stringResource(R.string.transaction_comment_error) else null)
                         if (state.accountsLoading || state.categoriesLoading) LoadingText()

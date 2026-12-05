@@ -19,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
@@ -84,20 +84,27 @@ fun FinRow(
                 text = title,
                 style = FinTheme.typography.label,
                 color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = FinTheme.typography.caption,
                     color = c.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (trailing != null) trailing()
+        if (trailing != null) {
+            Box(Modifier.layout { measurable, constraints ->
+                // Reserve space for the title when a large amount or value wraps.
+                val trailingConstraints = if (constraints.hasBoundedWidth) {
+                    constraints.copy(maxWidth = (constraints.maxWidth / 2).coerceAtLeast(constraints.minWidth))
+                } else constraints
+                val placeable = measurable.measure(trailingConstraints)
+                layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+            }) {
+                trailing()
+            }
+        }
     }
 }
 
@@ -180,7 +187,7 @@ fun FinPeriodChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(text, style = FinTheme.typography.chip, color = c.navy)
+        Text(text, Modifier.weight(1f, fill = false), style = FinTheme.typography.chip, color = c.navy)
         if (onClick != null) {
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,

@@ -21,29 +21,15 @@ fun AccountCreationRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activeRequest = state.creationRequestId == requestId
-    LaunchedEffect(requestId, state.currencyReady, state.switchingCurrency) { viewModel.beginCreation(requestId) }
-    LaunchedEffect(activeRequest, state.createdAccountId, state.switchingCurrency, state.pendingCurrency) {
-        if (activeRequest && state.createdAccountId != null && !state.switchingCurrency && state.pendingCurrency == null) {
-            onCreated(requireNotNull(state.createdAccountId))
-        }
+    val createdAccountId = state.createdAccountId
+    LaunchedEffect(requestId, state.currencyReady) { viewModel.beginCreation(requestId) }
+    LaunchedEffect(activeRequest, createdAccountId) {
+        if (activeRequest && createdAccountId != null) onCreated(createdAccountId)
     }
     if (activeRequest && state.formOpen) {
         AccountSheet(state, viewModel::changeDraft, viewModel::openPicker, viewModel::closePicker,
             viewModel::selectCurrency, viewModel::selectIcon, viewModel::confirmIcon, viewModel::save,
             onDismiss = { if (!state.isSaving) { viewModel.closeForm(); onDismiss() } })
-    } else if (activeRequest && state.createdAccountId != null && state.switchingCurrency) {
-        FinMessageDialog(onDismissRequest = {}, dismissEnabled = false) {
-            Text(stringResource(R.string.finance_loading))
-        }
-    } else if (activeRequest && state.createdAccountId != null && state.pendingCurrency != null) {
-        val acknowledge = { onCreated(requireNotNull(state.createdAccountId)) }
-        FinMessageDialog(
-            onDismissRequest = acknowledge,
-            actions = {
-                FinMessageAction(stringResource(R.string.transaction_understood), acknowledge)
-                FinMessageAction(stringResource(R.string.finance_retry), viewModel::retryCurrencySwitch)
-            },
-        ) { Text(stringResource(R.string.accounts_currency_error)) }
     } else if (!state.currencyReady && !activeRequest) {
         FinMessageDialog(
             onDismissRequest = onDismiss,

@@ -56,7 +56,7 @@ fun RecoveryEmailScreen(state: RecoveryUiState = RecoveryUiState(), onBack: () -
                         onEdit: (PasswordField, String) -> Unit = { _, _ -> }, onSend: () -> Unit = {}) {
     val focus = LocalFocusManager.current
     val submit: () -> Unit = { if (!state.requestBlocked) { focus.clearFocus(); onSend() } }
-    FinSubScreen(title = stringResource(R.string.recovery_email_title), titleMaxLines = 2,
+    FinSubScreen(title = stringResource(R.string.recovery_email_title),
         onBack = { if (!state.working) onBack() },
         bottom = {
             FinButton(text = if (state.resendSeconds > 0) stringResource(R.string.recovery_send_wait, state.resendSeconds)

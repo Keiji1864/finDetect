@@ -48,7 +48,7 @@ internal fun ForecastScreen(
     state: ForecastState, back: () -> Unit, retry: () -> Unit, editIncome: () -> Unit,
     accounts: () -> Unit, save: suspend (SpendingForecast, ForecastPlan) -> Unit,
 ) {
-    FinSubScreenFrame(stringResource(R.string.forecast_title), back, Modifier, 2) {
+    FinSubScreenFrame(stringResource(R.string.forecast_title), back, Modifier) {
         val f = state.result
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())

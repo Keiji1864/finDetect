@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_icon_title">App icon</string>
+    <string name="app_icon_choose_another">Choose another icon</string>
     <string name="app_icon_default">Default</string>
     <string name="app_icon_monogram">FD Monogram</string>
     <string name="app_icon_financial_detective">Financial Detective</string>

@@ -45,8 +45,6 @@ data class AccountsUiState(
     val isSaving: Boolean = false,
     val picker: AccountPicker? = null,
     val pendingIcon: String = "wallet",
-    val pendingCurrency: AppCurrency? = null,
-    val switchingCurrency: Boolean = false,
     val createdAccountId: String? = null,
     val creationRequestId: String? = null,
 )
@@ -73,7 +71,6 @@ class AccountsViewModel @Inject constructor(
         formOpen = savedState["formOpen"] ?: false,
         picker = AccountPicker.entries.firstOrNull { it.name == savedState.get<String>("picker") },
         pendingIcon = savedState["pendingIcon"] ?: restoredDraft.iconId,
-        pendingCurrency = AppCurrency.entries.firstOrNull { it.name == savedState.get<String>("pendingCurrency") },
         createdAccountId = savedState["createdAccountId"],
         creationRequestId = savedState["creationRequest"],
     ))
@@ -123,7 +120,7 @@ class AccountsViewModel @Inject constructor(
     fun retryRead() { reload.value += 1 }
 
     fun openForm() {
-        if (!state.value.currencyReady || state.value.isSaving || state.value.switchingCurrency) return
+        if (!state.value.currencyReady || state.value.isSaving) return
         val draft = CreateAccountInput(currency = state.value.currency.name)
         mutableState.update { it.copy(formOpen = true, draft = draft, validationError = draft.validationError(parser),
             saveError = null, picker = null, pendingIcon = draft.iconId, createdAccountId = null) }
@@ -133,7 +130,7 @@ class AccountsViewModel @Inject constructor(
 
     /** Opens the shared creation form once for a caller, including after Activity recreation. */
     fun beginCreation(requestId: String) {
-        if (!state.value.currencyReady || state.value.isSaving || state.value.switchingCurrency ||
+        if (!state.value.currencyReady || state.value.isSaving ||
             savedState.get<String>("creationRequest") == requestId) return
         openForm()
         savedState["creationRequest"] = requestId
@@ -186,34 +183,11 @@ class AccountsViewModel @Inject constructor(
             when (val result = createAccount(current.draft)) {
                 is CreateAccountResult.Failure -> mutableState.update { it.copy(isSaving = false, saveError = result.error) }
                 is CreateAccountResult.Success -> {
-                    val currency = AppCurrency.valueOf(result.account.currency)
-                    if (currencyFilter.value != null) filterByCurrency(currency)
-                    savedState["pendingCurrency"] = currency.name
                     savedState["createdAccountId"] = result.account.id
                     mutableState.update { it.copy(formOpen = false, picker = null, isSaving = false,
-                        pendingCurrency = currency, createdAccountId = result.account.id) }
+                        createdAccountId = result.account.id) }
                     persistDraft()
-                    retryCurrencySwitch()
                 }
-            }
-        }
-    }
-
-    fun retryCurrencySwitch() {
-        val currency = state.value.pendingCurrency ?: return
-        if (state.value.switchingCurrency) return
-        mutableState.update { it.copy(switchingCurrency = true) }
-        viewModelScope.launch {
-            try {
-                settings.setCurrency(currency)
-                savedState["pendingCurrency"] = null
-                mutableState.update { it.copy(pendingCurrency = null) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // The account is already saved. Retrying here changes only the display setting.
-            } finally {
-                mutableState.update { it.copy(switchingCurrency = false) }
             }
         }
     }
