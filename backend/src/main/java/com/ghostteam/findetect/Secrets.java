@@ -1,7 +1,9 @@
 package com.ghostteam.findetect;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -15,6 +17,18 @@ final class Secrets {
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
+    String rotatedToken(String previous, String nonce, String purpose) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(previous.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] token = mac.doFinal(("findetect-refresh:" + purpose + ":" + nonce)
+                    .getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException("Cannot derive session token", ex);
+        }
+    }
+
     private byte[] derive(
             String password,
             byte[] salt

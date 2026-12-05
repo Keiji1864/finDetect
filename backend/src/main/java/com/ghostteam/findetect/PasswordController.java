@@ -45,7 +45,9 @@ public class PasswordController {
                        @Valid @RequestBody Change input) {
         unwrap(tx.execute(status -> {
             UUID id=auth.owner(header);
-            lockEmail(db.queryForObject("SELECT email FROM users WHERE id=?",String.class,id));
+            var emails=db.queryForList("SELECT email FROM users WHERE id=?",String.class,id);
+            if (emails.isEmpty()) return Result.fail("UNAUTHORIZED",401);
+            lockEmail(emails.get(0));
             lockUser(id);
             // Recheck after the lock: another password operation may have revoked this session.
             auth.owner(header);
@@ -92,7 +94,9 @@ public class PasswordController {
             lockEmail(email);
             int attempts=count("SELECT count(*) FROM password_attempts WHERE email=? AND created_at>now()-interval '10 minutes'",email);
             if (attempts>=5) return new Result(null,"RATE_LIMITED",429,600);
-            var row=db.queryForMap("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",input.requestId());
+            var requests=db.queryForList("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",input.requestId());
+            if (requests.isEmpty()) return Result.fail("RESET_CODE_INVALID",400);
+            var row=requests.get(0);
             if (Boolean.TRUE.equals(row.get("consumed"))) return Result.fail("RESET_CODE_INVALID",400);
             if (Boolean.TRUE.equals(row.get("expired"))) return Result.fail("RESET_CODE_EXPIRED",400);
             boolean matches=java.security.MessageDigest.isEqual(

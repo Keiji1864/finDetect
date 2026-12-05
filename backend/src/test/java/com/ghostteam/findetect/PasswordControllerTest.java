@@ -27,7 +27,7 @@ class PasswordControllerTest {
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         when(mail.enabled()).thenReturn(true);
         when(auth.owner("Bearer test")).thenReturn(user);
-        when(db.queryForObject("SELECT email FROM users WHERE id=?",String.class,user)).thenReturn(email);
+        when(db.queryForList("SELECT email FROM users WHERE id=?",String.class,user)).thenReturn(List.of(email));
         controller=new PasswordController(db,new TransactionTemplate(transactions),auth,mail);
     }
 
@@ -83,8 +83,8 @@ class PasswordControllerTest {
 
     @Test void consumedCodeCannotIssueAnotherGrant() {
         challenge(0);
-        when(db.queryForMap("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",request))
-                .thenReturn(Map.of("consumed",true,"expired",false,"code_hash","expected","user_id",user));
+        when(db.queryForList("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",request))
+                .thenReturn(List.of(Map.of("consumed",true,"expired",false,"code_hash","expected","user_id",user)));
         PasswordError error=assertThrows(PasswordError.class,()->controller.verify(
                 new PasswordController.Verify(request,"000001")));
         assertEquals("RESET_CODE_INVALID",error.code);
@@ -102,8 +102,8 @@ class PasswordControllerTest {
         when(db.queryForList("SELECT email FROM password_requests WHERE id=?",String.class,request)).thenReturn(List.of(email));
         when(db.queryForObject("SELECT count(*) FROM password_attempts WHERE email=? AND created_at>now()-interval '10 minutes'",
                 Integer.class,email)).thenReturn(attempts);
-        when(db.queryForMap("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",request))
-                .thenReturn(Map.of("consumed",false,"expired",false,"code_hash","expected","user_id",user));
+        when(db.queryForList("SELECT *,expires_at<=now() AS expired FROM password_requests WHERE id=?",request))
+                .thenReturn(List.of(Map.of("consumed",false,"expired",false,"code_hash","expected","user_id",user)));
         when(mail.codeHash(request,"000001")).thenReturn("wrong");
     }
 }
