@@ -23,7 +23,8 @@ import kotlinx.serialization.json.Json
 @Singleton
 class AuthApi @Inject constructor(@AuthClient private val client: HttpClient, private val json: Json) {
     suspend fun login(email: String, password: String): AuthResponseDto = request("auth/login", LoginRequestDto(email, password))
-    suspend fun register(name: String, email: String, password: String): AuthResponseDto = request("auth/register", RegisterRequestDto(name, email, password), expectedStatus = 201)
+    suspend fun requestCode(email: String): RegistrationChallengeDto = request("auth/register/code", PasswordResetRequestDto(email), expectedStatus = 202)
+    suspend fun register(name: String, email: String, password: String, requestId: String, code: String): AuthResponseDto = request("auth/register", RegisterRequestDto(name, email, password, requestId, code), expectedStatus = 201)
     suspend fun refresh(refreshToken: String): TokenPairDto = request("auth/refresh", RefreshRequestDto(refreshToken))
     suspend fun logout(refreshToken: String) {
         client.post("auth/logout") { contentType(ContentType.Application.Json); setBody(RefreshRequestDto(refreshToken)) }.bodyAsText()

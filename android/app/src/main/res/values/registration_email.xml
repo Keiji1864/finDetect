@@ -1,0 +1,7 @@
+<resources>
+    <string name="registration_send">Получить код</string>
+    <string name="registration_code">Код из письма</string>
+    <string name="registration_resend">Отправить код ещё раз</string>
+    <string name="registration_sent">Код отправлен на %1$s. Он действует 10 минут.</string>
+    <string name="registration_invalid">Проверьте код или запросите новый.</string>
+</resources>
