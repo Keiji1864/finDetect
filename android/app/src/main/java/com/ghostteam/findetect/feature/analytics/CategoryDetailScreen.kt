@@ -19,8 +19,8 @@ import com.ghostteam.findetect.core.designsystem.component.FinNotice
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
+import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.domain.model.TransactionsDay
-import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
 import com.ghostteam.findetect.feature.transaction.localizedName
 import java.math.BigDecimal
 
@@ -31,19 +31,16 @@ fun CategoryDetailRoute(
     viewModel: CategoryDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val calendar by viewModel.period.state.collectAsStateWithLifecycle()
     AnalyticsOnResume(viewModel::onResume)
     val request = viewModel.request()
     val visibleState = state.takeIf { it.data.request == request } ?: CategoryDetailUiState(AnalyticsUiState(request))
-    CategoryDetailScreen(visibleState, onBack, viewModel.period::open, viewModel::retry, onEditTransaction)
-    if (calendar.open) FinancePeriodSheet(viewModel.period, viewModel::applyPeriod)
+    CategoryDetailScreen(visibleState, onBack, viewModel::retry, onEditTransaction)
 }
 
 @Composable
 internal fun CategoryDetailScreen(
     state: CategoryDetailUiState,
     onBack: () -> Unit,
-    onOpenPeriod: () -> Unit,
     onRetry: () -> Unit,
     onEditTransaction: (String) -> Unit,
 ) {
@@ -61,7 +58,7 @@ internal fun CategoryDetailScreen(
     FinLazySubScreen(category?.localizedName() ?: stringResource(R.string.ui_category), onBack) {
         item(key = "summary") {
             PeriodSummary(if (summary != null && category != null) categoryTotal?.amount ?: BigDecimal.ZERO.setScale(2) else null,
-                currency, data.request.period, onOpenPeriod)
+                currency, data.request.period)
         }
         if (data.loading || data.error) {
             item(key = "status") { AnalyticsStatus(data, onRetry) }
@@ -77,7 +74,7 @@ internal fun CategoryDetailScreen(
                     }
                 }
             }
-            if (data.request.isIncome && data.request.today >= data.request.period.start && data.request.today <= data.request.period.end) {
+            if (data.request.isIncome && data.request.period.start >= Period.currentMonth(data.request.today).start && data.request.today in data.request.period.start..data.request.period.end) {
                 item(key = "month-note") { IncomePeriodNote(data.request) }
             }
             if (history.isEmpty()) {
@@ -99,6 +96,6 @@ internal fun CategoryDetailScreen(
 private fun CategoryDetailPreview() {
     val data = analyticsPreviewState()
     FinDetectTheme {
-        CategoryDetailScreen(CategoryDetailUiState(data, data.summary?.transactions?.categories?.first()?.category), {}, {}, {}, {})
+        CategoryDetailScreen(CategoryDetailUiState(data, data.summary?.transactions?.categories?.first()?.category), {}, {}, {})
     }
 }

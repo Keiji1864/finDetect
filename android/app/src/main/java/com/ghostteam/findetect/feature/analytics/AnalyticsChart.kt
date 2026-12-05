@@ -1,10 +1,11 @@
 package com.ghostteam.findetect.feature.analytics
 
-import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,52 +19,42 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinCard
-import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.designsystem.theme.categoryChartColors
 import com.ghostteam.findetect.core.util.Period
-import com.ghostteam.findetect.core.util.currencySymbol
 import com.ghostteam.findetect.core.util.formatAmount
-import com.ghostteam.findetect.core.util.formatDate
 import com.ghostteam.findetect.core.util.formatMoney
-import com.ghostteam.findetect.domain.model.AnalyticsBucket
-import com.ghostteam.findetect.domain.model.AnalyticsGranularity
-import com.ghostteam.findetect.domain.model.AnalyticsSummary
+import com.ghostteam.findetect.domain.model.Category
+import com.ghostteam.findetect.domain.model.CategoryTotal
 import com.ghostteam.findetect.feature.transaction.chartCategoryGroups
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.Locale
-import kotlinx.datetime.LocalDate
 
 private val ChartHeight = 148.dp
 
@@ -85,144 +76,110 @@ private fun axisLabel(amount: BigDecimal, locale: Locale): String = when {
     else -> amount.formatAmount(locale)
 }
 
-/** The amount scale stays fixed while the plot and its date labels scroll together. */
+/** The reverse list anchors the latest interval at the right edge, with older history to the left. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AnalyticsChart(
-    summary: AnalyticsSummary,
-    request: AnalyticsRequest,
+    timeline: AnalyticsTimeline,
+    index: Int,
+    visibleAmounts: List<Map<Category, BigDecimal>>,
+    listState: LazyListState,
+    categories: List<CategoryTotal>,
+    income: Boolean,
     currency: String,
-    onOpenPeriod: (() -> Unit)? = null,
-    onOpenMonth: ((Period) -> Unit)? = null,
+    onOpenBucket: ((Period) -> Unit)?,
 ) {
     val c = FinTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val shortMonths = stringArrayResource(R.array.calendar_short_months)
     val weekdays = remember(locale) { DateFormatSymbols(locale).shortWeekdays }
-    val groups = remember(request.isIncome, summary.transactions.categories) {
-        val categories = summary.transactions.categories
-        if (request.isIncome) emptyList() else chartCategoryGroups(categories, if (categories.size > 4) 3 else 4)
+    val groups = remember(income, categories) {
+        if (income) emptyList() else chartCategoryGroups(categories, if (categories.size > 4) 3 else 4)
     }
-    val colors = remember(c) { categoryChartColors(c) }
-    val totals = remember(summary.buckets) { summary.buckets.map(AnalyticsBucket::total) }
-    val step = remember(totals) { axisStep(totals.maxOrNull() ?: BigDecimal.ZERO) }
+    val colors = categoryChartColors(c)
+    val step = remember(visibleAmounts) {
+        axisStep(visibleAmounts.maxOf { it.values.sumOf { amount -> amount } })
+    }
     val maximum = step * BigDecimal(3)
-    val fractions = remember(summary.buckets, groups, totals, maximum) {
-        val groupIndex = buildMap {
-            groups.forEachIndexed { index, group ->
-                group.members.forEach { put(it.category.id, index) }
-            }
-        }
-        summary.buckets.mapIndexed { index, bucket ->
-            val parts = if (groups.isEmpty()) listOf(totals[index]) else {
-                val amounts = MutableList(groups.size) { BigDecimal.ZERO }
-                bucket.amounts.forEach { (id, amount) ->
-                    groupIndex[id]?.let { amounts[it] += amount }
-                }
-                amounts
-            }
-            parts.map { it.divide(maximum, 12, RoundingMode.HALF_UP).toFloat() }
-        }
-    }
-
-    val monthly = summary.granularity == AnalyticsGranularity.MONTH
-    val showWeekdays = request.preset == AnalyticsPreset.WEEK
-    val partialMonths = request.isIncome && monthly
-    val labels = summary.buckets.mapIndexed { index, bucket ->
-        val date = bucket.start
-        val shortMonth = shortMonths[date.monthNumber - 1]
-        val label = when {
-            monthly && summary.buckets.size > 12 -> stringResource(R.string.analytics_month_axis, shortMonth, date.year)
-            monthly -> shortMonth
-            summary.granularity == AnalyticsGranularity.WEEK ->
-                stringResource(R.string.analytics_date_short, date.dayOfMonth, shortMonth)
-            showWeekdays -> {
-                val day = date.dayOfWeek.ordinal
-                weekdays[if (day == 6) Calendar.SUNDAY else Calendar.MONDAY + day]
-                    .trimEnd('.').replaceFirstChar { it.titlecase(locale) }
-            }
-            index == 0 || index == summary.buckets.lastIndex ||
-                (date.dayOfMonth % 5 == 0 && index < summary.buckets.lastIndex - 1) -> date.dayOfMonth.toString()
-            else -> ""
-        }
-        if (partialMonths && bucket.partialMonth(request.today)) {
-            stringResource(R.string.analytics_partial_label, label)
-        } else label
-    }
-
     val ticks = (0..3).map { axisLabel(step * BigDecimal(it), locale) }
     val measure = rememberTextMeasurer()
     val axisStyle = FinTheme.typography.axis
     val tickSizes = ticks.map { measure.measure(it, axisStyle, maxLines = 1).size }
-    val minSlot = when {
-        showWeekdays -> 24.dp
-        monthly || summary.granularity == AnalyticsGranularity.WEEK -> 26.dp
-        else -> 12.dp
-    }
     val density = LocalDensity.current
     val axisWidth = with(density) { tickSizes.maxOf { it.width }.toDp() } + FinSpacing.s
     val halfTickHeight = with(density) { tickSizes.maxOf { it.height }.toDp() / 2 }
-    val labelSizes = labels.filter { it.isNotEmpty() }.distinct().map { measure.measure(it, axisStyle, maxLines = 2).size }
-    val slotLimit = maxOf(minSlot, with(density) { (labelSizes.maxOfOrNull { it.width } ?: 0).toDp() } + FinSpacing.xs)
-    val labelHeight = with(density) { (labelSizes.maxOfOrNull { it.height } ?: 0).toDp() } + FinSpacing.xs
+    val visibleSlots = timeline.windowSize(index)
 
     FinCard {
         Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.s)) {
-            ChartHeader(chartPeriodLabel(request.period, monthly, shortMonths, locale), currency, onOpenPeriod)
             Row(Modifier.fillMaxWidth().padding(top = halfTickHeight)) {
                 BoxWithConstraints(Modifier.weight(1f)) {
-                    val slot = maxOf(slotLimit, with(density) {
-                        (constraints.maxWidth / summary.buckets.size.coerceAtLeast(1)).toDp()
-                    })
+                    val available = constraints.maxWidth.coerceAtLeast(1)
                     Canvas(Modifier.fillMaxWidth().height(ChartHeight)) {
                         for (i in 0..3) {
                             val y = size.height * i / 3f
                             drawLine(c.line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                         }
                     }
-                    LazyRow(Modifier.fillMaxWidth()) {
-                        itemsIndexed(summary.buckets, key = { _, bucket -> bucket.start.toString() }) { index, bucket ->
-                            val dateRange = if (bucket.start == bucket.end) bucket.start.formatDate(locale) else
-                                stringResource(R.string.transactions_period_range,
-                                    bucket.start.formatDate(locale), bucket.end.formatDate(locale))
-                            val description = stringResource(R.string.analytics_chart_bucket, dateRange,
-                                formatMoney(totals[index], currency, locale))
-                            val action = if (onOpenMonth == null) Modifier else Modifier.clickable(role = Role.Button) {
-                                onOpenMonth(Period(bucket.start, bucket.end))
-                            }
-                            Column(
-                                Modifier.width(slot).then(action).semantics(mergeDescendants = true) {
-                                    contentDescription = description
-                                },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
+                    LazyRow(Modifier.fillMaxWidth(), state = listState, reverseLayout = true,
+                        flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Start)) {
+                        items(timeline.chartSize(visibleSlots)) { position ->
+                            val extraPixel = if (position % visibleSlots < available % visibleSlots) 1 else 0
+                            val slot = with(density) { (available / visibleSlots + extraPixel).toDp() }
+                            val period = timeline.period(position)
+                            val amounts = visibleAmounts.getOrNull(position - index) ?: timeline.amountsAt(position)
+                            val total = amounts.values.sumOf { it }
+                            val range = periodLabel(period, locale)
+                            val description = stringResource(R.string.analytics_chart_bucket, range, formatMoney(total, currency, locale))
+                            val action = if (onOpenBucket == null || period.start > timeline.today) Modifier
+                                else Modifier.clickable(role = Role.Button) { onOpenBucket(period) }
+                            Column(Modifier.width(slot).then(action).semantics(mergeDescendants = true) {
+                                contentDescription = description
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Canvas(Modifier.fillMaxWidth().height(ChartHeight)) {
-                                    val width = minOf((if (showWeekdays) 22.dp else 15.dp).toPx(), size.width * 0.62f)
+                                    val width = if (timeline.preset == AnalyticsPreset.SIX_MONTHS) size.width * 0.78f
+                                        else minOf(22.dp.toPx(), size.width * 0.62f)
                                     val x = (size.width - width) / 2
                                     var bottom = size.height
-                                    if (totals[index].signum() == 0) {
-                                        val y = bottom - 4.dp.toPx()
-                                        drawLine(c.slate, Offset(x, y), Offset(x + width, y), 1.dp.toPx())
-                                    }
-                                    fractions[index].forEachIndexed { part, fraction ->
-                                        if (fraction > 0f) {
-                                            val height = size.height * fraction
+                                    if (total.signum() == 0) {
+                                        drawLine(c.slate, Offset(x, bottom - 2.dp.toPx()),
+                                            Offset(x + width, bottom - 2.dp.toPx()), 1.dp.toPx())
+                                    } else {
+                                        val parts = if (groups.isEmpty()) listOf(total) else groups.map { group ->
+                                            group.members.sumOf { amounts[it.category] ?: BigDecimal.ZERO }
+                                        }
+                                        parts.forEachIndexed { part, amount ->
+                                            val height = amount.divide(maximum, 8, RoundingMode.HALF_UP).toFloat() * size.height
                                             drawRect(colors[part].fill, Offset(x, bottom - height), Size(width, height))
                                             bottom -= height
                                         }
                                     }
                                 }
-                                Text(labels[index], Modifier.height(labelHeight).padding(top = FinSpacing.xs),
-                                    style = axisStyle, textAlign = TextAlign.Center, color = c.muted, maxLines = 2)
+                                val date = period.start
+                                val label = when (timeline.preset) {
+                                    AnalyticsPreset.WEEK -> weekdays[if (date.dayOfWeek.ordinal == 6) Calendar.SUNDAY
+                                        else Calendar.MONDAY + date.dayOfWeek.ordinal].trimEnd('.')
+                                    AnalyticsPreset.MONTH -> when {
+                                        date.dayOfMonth in 7..21 && date.dayOfMonth % 7 == 0 -> date.dayOfMonth.toString()
+                                        date.dayOfMonth >= 28 && date == Period.currentMonth(date).end -> date.dayOfMonth.toString()
+                                        else -> ""
+                                    }
+                                    AnalyticsPreset.SIX_MONTHS -> if (date.dayOfMonth <= 7) shortMonths[date.monthNumber - 1] else ""
+                                    AnalyticsPreset.YEAR -> shortMonths[date.monthNumber - 1].take(1).uppercase(locale)
+                                    AnalyticsPreset.YEARS -> date.year.toString()
+                                }
+                                // Place sparse labels over neighboring empty slots on dense charts.
+                                Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+                                    if (label.isNotEmpty()) Text(label, Modifier.wrapContentWidth(unbounded = true),
+                                        style = axisStyle, color = c.muted, maxLines = 1)
+                                }
                             }
                         }
                     }
                 }
                 Box(Modifier.width(axisWidth).height(ChartHeight)) {
-                    ticks.forEachIndexed { index, label ->
-                        Text(label, Modifier.align(Alignment.TopStart)
-                            .offset(y = ChartHeight * (3 - index) / 3 - halfTickHeight)
-                            .padding(start = FinSpacing.s),
+                    ticks.forEachIndexed { i, label ->
+                        Text(label, Modifier.offset(y = ChartHeight * (3 - i) / 3 - halfTickHeight).padding(start = FinSpacing.s),
                             style = axisStyle, color = c.muted, maxLines = 1, softWrap = false)
                     }
                 }
@@ -230,63 +187,16 @@ internal fun AnalyticsChart(
             if (groups.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(FinSpacing.m),
                     verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
-                    groups.forEachIndexed { index, group ->
+                    groups.forEachIndexed { i, group ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
-                            val color = colors[index]
+                            val color = colors[i]
                             Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color.fill)
                                 .then(if (color.outlined) Modifier.border(1.dp, c.muted, FinTheme.shapes.round) else Modifier))
-                            Text(group.label(), style = FinTheme.typography.caption, color = c.navy,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(group.label(), style = FinTheme.typography.caption, color = c.navy)
                         }
                     }
                 }
             }
-            if (partialMonths && summary.buckets.any { it.partialMonth(request.today) }) {
-                Text(stringResource(R.string.analytics_partial_month_hint), style = FinTheme.typography.caption, color = c.muted)
-            }
         }
     }
-}
-
-@Composable
-private fun ChartHeader(label: String, currency: String, onOpenPeriod: (() -> Unit)?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(FinSpacing.s), verticalAlignment = Alignment.CenterVertically) {
-        val action = if (onOpenPeriod == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenPeriod)
-        Row(Modifier.weight(1f).clip(FinTheme.shapes.r8).then(action),
-            horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f, fill = false), style = FinTheme.typography.label, color = FinTheme.colors.navy)
-            if (onOpenPeriod != null) {
-                Icon(painterResource(R.drawable.ic_back), null,
-                    Modifier.size(12.dp).rotate(-90f), tint = FinTheme.colors.muted)
-            }
-        }
-        Text(currencySymbol(currency), style = FinTheme.typography.axis, color = FinTheme.colors.muted)
-    }
-}
-
-private fun AnalyticsBucket.partialMonth(today: LocalDate): Boolean =
-    start.dayOfMonth != 1 || end != Period.currentMonth(start).end || today in start..end
-
-@Composable
-private fun chartPeriodLabel(period: Period, monthly: Boolean, months: Array<String>, locale: Locale): String {
-    val monthsOnly = monthly && period.start.dayOfMonth == 1 && period.end == Period.currentMonth(period.end).end
-    val withYear = monthly || period.start.year != period.end.year
-    val start = chartDateLabel(period.start, monthsOnly, withYear, months, locale)
-    val end = chartDateLabel(period.end, monthsOnly, withYear, months, locale)
-    return if (start == end) start else stringResource(R.string.transactions_period_range, start, end)
-}
-
-@Composable
-private fun chartDateLabel(date: LocalDate, monthly: Boolean, withYear: Boolean, months: Array<String>, locale: Locale): String {
-    val month = months[date.monthNumber - 1].let { if (locale.language == "ru") it.lowercase(locale) else it }
-    val label = if (monthly) month else stringResource(R.string.analytics_date_short, date.dayOfMonth, month)
-    return if (withYear) stringResource(R.string.analytics_date_with_year, label, date.year) else label
-}
-
-@Preview(showBackground = true, widthDp = 360)
-@Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun AnalyticsChartPreview() {
-    val state = analyticsPreviewState()
-    FinDetectTheme { AnalyticsChart(requireNotNull(state.summary), state.request, "RUB", onOpenPeriod = {}) }
 }

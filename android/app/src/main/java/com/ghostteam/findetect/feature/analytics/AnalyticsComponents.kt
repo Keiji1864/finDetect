@@ -23,7 +23,6 @@ import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
 import com.ghostteam.findetect.core.designsystem.component.FinIconTile
-import com.ghostteam.findetect.core.designsystem.component.FinPeriodChip
 import com.ghostteam.findetect.core.designsystem.component.FinRow
 import com.ghostteam.findetect.core.designsystem.drawableResource
 import com.ghostteam.findetect.core.designsystem.financeIcon
@@ -40,10 +39,10 @@ import java.math.BigDecimal
 import java.util.Locale
 
 @Composable
-internal fun PeriodSummary(total: BigDecimal?, currency: String?, period: Period, onChipClick: () -> Unit) {
+internal fun PeriodSummary(total: BigDecimal?, currency: String?, period: Period) {
     val locale = LocalConfiguration.current.locales[0]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FinPeriodChip(periodLabel(period, locale), onClick = onChipClick)
+        Text(periodLabel(period, locale), style = FinTheme.typography.label, color = FinTheme.colors.navy)
         if (total != null && currency != null) {
             Text(formatMoney(total, currency, locale), style = FinTheme.typography.balance, color = FinTheme.colors.navy)
         }
