@@ -13,6 +13,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -54,6 +58,7 @@ fun RegisterScreen(
     state: AuthUiState = AuthUiState(),
     onEdit: (AuthField, String) -> Unit = { _, _ -> },
     onOpenLogin: (String) -> Unit = {},
+    onAcknowledgePrivacy: () -> Unit = {},
 ) {
     val password = form.password
     val passwordError = state.fieldErrors[AuthField.PASSWORD]
@@ -67,8 +72,10 @@ fun RegisterScreen(
     val editable = !working && !state.accountCreated
     val feedback = authFormMessage(state)
     val focus = LocalFocusManager.current
+    val canSubmit = form.privacyAcknowledged && !state.submissionBlocked
+    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     val submit: () -> Unit = {
-        if (!state.submissionBlocked) {
+        if (canSubmit) {
             focus.clearFocus()
             onContinue()
         }
@@ -79,15 +86,21 @@ fun RegisterScreen(
         title = stringResource(R.string.ui_register_title),
         onBack = { if (!working) onBack() },
         bottom = {
-            if (!state.accountCreated) FinButton(
-                text = stringResource(
-                    if (BuildConfig.USE_MOCK_API) R.string.ui_register_submit
-                    else R.string.registration_send,
-                ),
-                onClick = submit,
-                loading = working,
-                enabled = !state.submissionBlocked,
-            )
+            if (!state.accountCreated) {
+                RegistrationPrivacyLink(acknowledged = form.privacyAcknowledged, enabled = editable) {
+                    focus.clearFocus()
+                    showPrivacyPolicy = true
+                }
+                FinButton(
+                    text = stringResource(
+                        if (BuildConfig.USE_MOCK_API) R.string.ui_register_submit
+                        else R.string.registration_send,
+                    ),
+                    onClick = submit,
+                    loading = working,
+                    enabled = canSubmit,
+                )
+            }
             if (state.offerLogin) FinButton(
                 stringResource(R.string.auth_go_to_login), { onOpenLogin(form.email.trim()) },
                 enabled = !working, style = FinButtonStyle.Secondary,
@@ -140,6 +153,17 @@ fun RegisterScreen(
             PasswordRule(stringResource(R.string.registration_password_match), password == form.confirmation)
         }
         if (feedback != null) Text(feedback, style = FinTheme.typography.caption, color = FinTheme.colors.red)
+    }
+
+    if (showPrivacyPolicy && editable) {
+        RegistrationPrivacySheet(
+            acknowledged = form.privacyAcknowledged,
+            onDismiss = { showPrivacyPolicy = false },
+            onAcknowledge = {
+                onAcknowledgePrivacy()
+                showPrivacyPolicy = false
+            },
+        )
     }
 }
 

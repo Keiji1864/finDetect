@@ -201,6 +201,7 @@ private fun AuthNavHost(session: SessionState, onRetry: () -> Unit) {
                 state = state,
                 onEdit = model::editRegistration,
                 onOpenLogin = { openLoginAfterRegistration(it, state.accountCreated) },
+                onAcknowledgePrivacy = model::acknowledgeRegistrationPrivacy,
             )
         }
         composable(Destination.ConfirmEmail.route) { entry ->
