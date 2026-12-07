@@ -59,8 +59,47 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         batch == null || batch.request.tables.values.any { it.isNotEmpty() }
     } }
 
-    suspend fun exchange(send: suspend (Changes) -> Changes) = serial.withLock {
+    suspend fun exchange(send: suspend (Changes) -> Changes, server: FinanceSyncApi.Paged) = serial.withLock {
         val batch = gate.use { room.withTransaction { capture() } } ?: return@withLock
+        val includeStarterHistory = batch.request.includeStarterHistory
+        val firstPage = server.page(batch.request.revision, includeStarterHistory = includeStarterHistory)
+        if (firstPage == null) {
+            exchangeLegacy(batch, send)
+            return@withLock
+        }
+
+        val supportsStarters = firstPage.supportsStarterAchievements
+        val dirty = batch.request.tables.flatMap { (section, rows) ->
+            rows.filter { supportsStarters || !isStarterRow(section, it) }.map { section to it }
+        }
+        for (chunk in dirty.chunked(PAGE_ROWS)) {
+            val request = Changes(batch.request.revision, chunk.groupBy({ it.first }, { it.second }))
+            val response = server.push(request)
+            apply(response.tables, batch.observed)
+        }
+
+        val pullBatch = if (dirty.isEmpty()) batch else
+            gate.use { room.withTransaction { capture() } } ?: return@withLock
+        val localEdits = pullBatch.request.tables.mapValues { (section, rows) ->
+            val table = tables.first { it.name == section }
+            rows.map(table::id).toSet()
+        }
+        var page = if (dirty.isEmpty()) firstPage else checkNotNull(
+            server.page(batch.request.revision, includeStarterHistory = includeStarterHistory),
+        )
+        val snapshot = page.revision
+        require(snapshot >= batch.request.revision)
+        while (true) {
+            require(page.revision == snapshot && page.supportsStarterAchievements == supportsStarters)
+            val completedRevision = snapshot.takeIf { page.nextSection == null }
+            apply(page.tables, pullBatch.observed, localEdits, completedRevision,
+                fetchedStarterHistory = includeStarterHistory && supportsStarters)
+            val section = page.nextSection ?: break
+            page = checkNotNull(server.page(batch.request.revision, snapshot, section, page.nextAfter, includeStarterHistory))
+        }
+    }
+
+    private suspend fun exchangeLegacy(batch: Batch, send: suspend (Changes) -> Changes) {
         val hasPlanEdits = batch.request.tables.getValue(PLAN_TABLE).isNotEmpty()
         val hasStarterEdits = batch.request.tables.any { (table, rows) -> rows.any { isStarterRow(table, it) } }
         if ((hasPlanEdits && !serverSupportsPlans) || (hasStarterEdits && !serverSupportsStarterAchievements)) {
@@ -80,31 +119,42 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         check(!hasPlanEdits || !serverSupportsPlans || sendsPlans)
         check(!hasStarterEdits || !serverSupportsStarterAchievements || sendsStarters)
         require(response.revision >= batch.request.revision)
-        gate.use { room.withTransaction {
-            val digest = MessageDigest.getInstance("SHA-256")
-            for (table in tables) {
-                if (table.name == PLAN_TABLE && !serverSupportsPlans) continue
-                val incoming = response.tables.getValue(table.name)
-                val before = batch.observed.getValue(table.name)
-                for (row in incoming) {
-                    require(row.keys == table.columnSet)
-                    val id = table.id(row)
-                    val current = db.query("SELECT ${table.projection} FROM ${table.name} WHERE `${table.key}`=?", arrayOf(id)).use {
-                        if (it.moveToFirst()) readRow(it, table) else null
-                    }
-                    // Preserve an edit committed while the request was in flight.
-                    if (current?.let { table.signature(it, digest) } == before[id] && (current != row || table.hasStatus)) applyRow(table,row,current != null)
-                    db.execSQL("INSERT OR REPLACE INTO sync_shadow (section,recordId,content) VALUES(?,?,?)",
-                        arrayOf(table.name,id,table.signature(row, digest)))
+        require(tables.all { it.name == PLAN_TABLE && !serverSupportsPlans || it.name in response.tables })
+        apply(response.tables, batch.observed, completedRevision = response.revision,
+            fetchedStarterHistory = request.includeStarterHistory && response.supportsStarterAchievements)
+    }
+
+    private suspend fun apply(
+        incoming: Map<String, List<WireRow>>,
+        observed: Map<String, Map<String, String>>,
+        localEdits: Map<String, Set<String>> = emptyMap(),
+        completedRevision: Long? = null,
+        fetchedStarterHistory: Boolean = false,
+    ) = gate.use { room.withTransaction {
+        val digest = MessageDigest.getInstance("SHA-256")
+        for (table in tables) {
+            val before = observed.getValue(table.name)
+            for (row in incoming[table.name].orEmpty()) {
+                require(row.keys == table.columnSet)
+                val id = table.id(row)
+                val current = db.query("SELECT ${table.projection} FROM ${table.name} WHERE `${table.key}`=?", arrayOf(id)).use {
+                    if (it.moveToFirst()) readRow(it, table) else null
                 }
+                // Preserve pending local changes and edits committed during the round trip.
+                if (id !in localEdits[table.name].orEmpty() && current?.let { table.signature(it, digest) } == before[id] &&
+                    (current != row || table.hasStatus)) applyRow(table, row, current != null)
+                db.execSQL("INSERT OR REPLACE INTO sync_shadow (section,recordId,content) VALUES(?,?,?)",
+                    arrayOf(table.name, id, table.signature(row, digest)))
             }
-            if (request.includeStarterHistory && response.supportsStarterAchievements) {
+        }
+        if (completedRevision != null) {
+            if (fetchedStarterHistory) {
                 db.execSQL("INSERT OR REPLACE INTO sync_shadow VALUES('capability','starter_achievements','1')")
             }
             history.checkpoint()
-            db.execSQL("INSERT OR REPLACE INTO sync_shadow VALUES('cursor','','' || ?)",arrayOf(response.revision))
-        } }
-    }
+            db.execSQL("INSERT OR REPLACE INTO sync_shadow VALUES('cursor','','' || ?)", arrayOf(completedRevision))
+        }
+    } }
 
     private suspend fun capture(): Batch? {
         db.execSQL("""CREATE TABLE IF NOT EXISTS sync_shadow (
@@ -178,6 +228,7 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
 
     companion object {
         private val starterCodes = AchievementRules.starterCodes.map { it.name }.toSet()
+        private const val PAGE_ROWS = 100
         private const val PLAN_TABLE = "forecast_plans"
         private val tables = listOf(
             Table("categories", "id key nameRu nameEn iconId isIncome isArchived legacyEmoji", false),

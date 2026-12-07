@@ -22,4 +22,5 @@
     <string name="registration_password_composition">Добавьте хотя бы одну букву и одну цифру</string>
     <string name="registration_rule_met">Выполнено</string>
     <string name="registration_rule_pending">Не выполнено</string>
+    <string name="registration_privacy_published_link">Открыть политику на сайте</string>
 </resources>

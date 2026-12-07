@@ -1,0 +1,11 @@
+[Unit]
+Description=Encrypt and copy the FinDetect database backup to external storage
+
+[Service]
+Type=oneshot
+User=findetect-backup
+EnvironmentFile=/etc/findetect/backup.env
+ExecStart=/opt/findetect/backup-db.sh
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=30min

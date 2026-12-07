@@ -59,21 +59,52 @@ public class AuthController {
 
     @PostMapping("/auth/refresh")
     public Tokens refresh(@Valid @RequestBody Refresh input) {
-        var owners=db.queryForList("SELECT user_id FROM sessions WHERE refresh_hash=?", UUID.class,
-                secrets.digest(input.refreshToken()));
-        if (owners.isEmpty()) throw unauthorized();
-        db.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE",owners.get(0));
-        var ids = db.queryForList("""
-                DELETE FROM sessions WHERE refresh_hash=? AND refresh_until>now() RETURNING user_id
-                """, UUID.class, secrets.digest(input.refreshToken()));
-        if (ids.isEmpty()) throw unauthorized();
-        return issue(ids.get(0));
+        String hash = secrets.digest(input.refreshToken());
+        lockSessionOwner(hash);
+        var previous = db.queryForList("""
+                SELECT rotation_nonce, greatest(1, floor(extract(epoch FROM access_until-clock_timestamp())))::bigint AS seconds
+                FROM sessions WHERE previous_refresh_hash=? AND previous_refresh_until>clock_timestamp()
+                """, hash);
+        if (!previous.isEmpty()) {
+            var row = previous.get(0);
+            return rotatedTokens(input.refreshToken(), (String) row.get("rotation_nonce"),
+                    ((Number) row.get("seconds")).longValue());
+        }
+
+        String nonce = secrets.token();
+        Tokens pair = rotatedTokens(input.refreshToken(), nonce, 900);
+        int updated = db.update("""
+                UPDATE sessions SET access_hash=?, refresh_hash=?, access_until=clock_timestamp()+interval '15 minutes',
+                    refresh_until=clock_timestamp()+interval '30 days', previous_refresh_hash=refresh_hash,
+                    previous_refresh_until=least(refresh_until, clock_timestamp()+interval '5 minutes'), rotation_nonce=?
+                WHERE refresh_hash=? AND refresh_until>clock_timestamp()
+                """, secrets.digest(pair.accessToken()), secrets.digest(pair.refreshToken()), nonce, hash);
+        if (updated != 1) throw unauthorized();
+        return pair;
     }
 
     @PostMapping("/auth/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody Refresh input) {
-        db.update("DELETE FROM sessions WHERE refresh_hash=?", secrets.digest(input.refreshToken()));
+        String hash = secrets.digest(input.refreshToken());
+        lockSessionOwner(hash);
+        db.update("""
+                DELETE FROM sessions WHERE refresh_hash=?
+                OR (previous_refresh_hash=? AND previous_refresh_until>clock_timestamp())
+                """, hash, hash);
+    }
+
+    private void lockSessionOwner(String hash) {
+        db.queryForList("""
+                SELECT id FROM users WHERE id IN (
+                    SELECT user_id FROM sessions WHERE refresh_hash=? OR previous_refresh_hash=?
+                ) FOR UPDATE
+                """, hash, hash);
+    }
+
+    private Tokens rotatedTokens(String previous, String nonce, long expiresIn) {
+        return new Tokens(secrets.rotatedToken(previous, nonce, "access"),
+                secrets.rotatedToken(previous, nonce, "refresh"), expiresIn);
     }
 
     @GetMapping("/me")
@@ -91,7 +122,20 @@ public class AuthController {
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestHeader(value="Authorization",required=false) String header) {
-        db.update("DELETE FROM users WHERE id=?", owner(header));
+        UUID id = owner(header);
+        String email = db.queryForList("SELECT email FROM users WHERE id=?", String.class, id).stream()
+                .findFirst().orElseThrow(AuthController::unauthorized);
+        // Password recovery and registration take these locks before changing email-linked rows.
+        db.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", email);
+        db.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,2))", email);
+        db.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE", id);
+        owner(header);
+        db.update("DELETE FROM registration_codes WHERE email=?", email);
+        db.update("DELETE FROM registration_failures WHERE email=?", email);
+        db.update("DELETE FROM password_attempts WHERE email=?", email);
+        db.update("DELETE FROM password_requests WHERE email=?", email);
+        db.update("DELETE FROM password_mail WHERE email=?", email);
+        db.update("DELETE FROM users WHERE id=?", id);
     }
 
     UUID owner(String header) {

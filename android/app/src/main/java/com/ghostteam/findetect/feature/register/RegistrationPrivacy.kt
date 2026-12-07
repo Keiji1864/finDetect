@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.component.FinBottomSheet
 import com.ghostteam.findetect.core.designsystem.component.FinButton
+import com.ghostteam.findetect.core.designsystem.component.PrivacyPolicyLink
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
@@ -83,6 +84,7 @@ internal fun RegistrationPrivacySheet(acknowledged: Boolean, onDismiss: () -> Un
             style = FinTheme.typography.body,
             color = FinTheme.colors.navy,
         )
+        PrivacyPolicyLink(R.string.registration_privacy_published_link)
         if (!acknowledged) {
             if (!reachedEnd) {
                 Text(

@@ -180,7 +180,9 @@ class SessionManager @Inject constructor(
         val remote = !com.ghostteam.findetect.BuildConfig.USE_MOCK_API
         if (remote) {
             try {
-                scope.exchange.exchange { finance.get().initial(it,checkNotNull(saved.accessToken)) }
+                val api = finance.get()
+                val token = checkNotNull(saved.accessToken)
+                scope.exchange.exchange({ api.initial(it, token) }, api.initialPaged(token))
             } catch (error: CancellationException) {
                 users.dispose(scope)
                 throw error
@@ -208,7 +210,8 @@ class SessionManager @Inject constructor(
                     scope.exchange.awaitChange()
                     delay(350)
                     if (!isCurrent(identity)) break
-                    scope.exchange.exchange { finance.get().exchange(it,identity) }
+                    val api = finance.get()
+                    scope.exchange.exchange({ api.exchange(it, identity) }, api.paged(identity))
                     scope.syncFailed(false)
                 }
                 catch (error: CancellationException) { throw error }
@@ -440,7 +443,10 @@ class SessionManager @Inject constructor(
         val scope = users.current.value ?: return LogoutResult.DONE
         val remote = !com.ghostteam.findetect.BuildConfig.USE_MOCK_API
         if (remote && !discardPendingChanges) {
-            try { scope.exchange.exchange { finance.get().exchange(it,scope.identity) } }
+            try {
+                val api = finance.get()
+                scope.exchange.exchange({ api.exchange(it, scope.identity) }, api.paged(scope.identity))
+            }
             catch (error: CancellationException) { throw error }
             catch (_: Exception) { /* Ask before discarding any unconfirmed local changes. */ }
         }
