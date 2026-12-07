@@ -71,14 +71,19 @@ class UserDataScope internal constructor(
     }
     internal val exchange = com.ghostteam.findetect.data.sync.RoomExchange(database, gate, history)
     val settings = LocalSettingsRepository(device, preferences, database, gate, achievements, clock, history)
-    val accounts = LocalAccountRepository(database, database.accountDao(), database.accountDeletionDao(), clock, history)
-    val categories = LocalCategoryRepository(database, database.categoryDao(), preferences, gate)
+    val accounts = LocalAccountRepository(database, database.accountDao(), database.accountDeletionDao(), clock, history, achievements)
+    val categories = LocalCategoryRepository(database, database.categoryDao(), preferences, gate, achievements)
     val transactions = LocalTransactionRepository(database, database.transactionDao(), database.accountDao(),
         database.categoryDao(), database.transactionDeletionDao(), clock, history, xp, achievements)
     val adjustments = LocalBalanceAdjustmentRepository(database, database.adjustmentDao(), database.accountDao(),
         database.balanceDao(), database.balanceConfirmationDao(), clock, history)
     val balances = LocalBalanceRepository(database.balanceDao())
     val activity = LocalActivityRepository(database, database.activityDayDao(), clock, history, xp, achievements)
+
+    internal var initialAchievements: Set<com.ghostteam.findetect.domain.model.AchievementCode> = emptySet()
+        private set
+
+    internal suspend fun snapshotAchievements() { initialAchievements = achievements.earnedCodes() }
 
     private val lifetime = SupervisorJob()
     private val background = CoroutineScope(Dispatchers.IO + lifetime)

@@ -16,6 +16,9 @@ enum class AchievementCode {
     WITHIN_LIMIT,
     REACHED_INCOME,
     FORECASTER,
+    FIRST_ACCOUNT,
+    NO_SPEND_DAY,
+    CUSTOM_CATEGORY,
 }
 
 data class EarnedAchievement(

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.ghostteam.findetect.data.local.AppDatabase
 import com.ghostteam.findetect.data.local.dao.ActivityDayDao
 import com.ghostteam.findetect.data.local.entity.NotificationDayEntity
+import com.ghostteam.findetect.domain.model.AchievementCode
 import com.ghostteam.findetect.domain.model.ConfirmNoSpendingResult
 import com.ghostteam.findetect.domain.model.DayActivity
 import com.ghostteam.findetect.domain.repository.ActivityRepository
@@ -49,6 +50,7 @@ class LocalActivityRepository @Inject constructor(
         }
         dao.confirmNoSpending(today.toString(), now)
         xp.recordNoSpending(today, now)
+        achievements.recordStarter(AchievementCode.NO_SPEND_DAY, now)
         achievements.reconcile()
         ConfirmNoSpendingResult.CONFIRMED
     }

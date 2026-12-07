@@ -19,6 +19,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.core.security.AppLockManager
 import com.ghostteam.findetect.core.security.AppLockState
 import com.ghostteam.findetect.domain.model.*
+import com.ghostteam.findetect.feature.achievements.AchievementBannerHost
 import com.ghostteam.findetect.feature.login.LoginScreen
 import com.ghostteam.findetect.feature.register.ConfirmEmailScreen
 import com.ghostteam.findetect.feature.register.RegisterScreen
@@ -95,14 +96,24 @@ internal fun SessionNavHost(
                                 it.sessionId == active.identity.sessionId && access.sessionId == it.sessionId &&
                                     access.lock == AppLockState.UNLOCKED
                             }
-                            AppNavHost(
-                                active,
-                                userModel,
-                                homeRequest = if (notificationOwner == active.identity) homeRequest else 0,
-                                launcherRequest = request,
-                                onLauncherRequestHandled = onLauncherRequestHandled,
-                                onExit = onExit,
-                            )
+                            Box(Modifier.fillMaxSize()) {
+                                AppNavHost(
+                                    active,
+                                    userModel,
+                                    homeRequest = if (notificationOwner == active.identity) homeRequest else 0,
+                                    launcherRequest = request,
+                                    onLauncherRequestHandled = onLauncherRequestHandled,
+                                    onExit = onExit,
+                                )
+                                if (!startupVisible && active.onboarding == OnboardingStep.DONE) {
+                                    val banners by userModel.achievementBanners.collectAsStateWithLifecycle()
+                                    AchievementBannerHost(
+                                        code = banners.firstOrNull(),
+                                        onDismiss = userModel::dismissAchievement,
+                                        modifier = Modifier.align(Alignment.TopCenter),
+                                    )
+                                }
+                            }
                         }
                     }
                 } else SessionLoading()

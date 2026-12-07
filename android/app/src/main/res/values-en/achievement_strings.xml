@@ -34,4 +34,12 @@
         <item quantity="one">Keep a streak for %1$d active day.</item>
         <item quantity="other">Keep a streak for %1$d active days.</item>
     </plurals>
+    <string name="achievement_first_account">First account</string>
+    <string name="achievement_no_spend_day">No-spend day</string>
+    <string name="achievement_custom_category">Your own category</string>
+    <string name="achievement_first_account_condition">Create your first account.</string>
+    <string name="achievement_no_spend_day_condition">Confirm a day without expenses.</string>
+    <string name="achievement_custom_category_condition">Create a custom income or expense category.</string>
+    <string name="achievement_unlocked">Achievement unlocked</string>
+    <string name="achievement_dismiss_banner">Dismiss achievement</string>
 </resources>

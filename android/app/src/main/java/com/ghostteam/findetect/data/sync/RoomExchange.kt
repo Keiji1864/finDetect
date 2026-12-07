@@ -7,18 +7,25 @@ import java.security.MessageDigest
 import com.ghostteam.findetect.data.local.AppDatabase
 import com.ghostteam.findetect.data.repository.ForecastHistory
 import com.ghostteam.findetect.data.session.UserAccessGate
+import com.ghostteam.findetect.domain.model.AchievementRules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal typealias WireRow = Map<String, String?>
 
 @Serializable
-internal data class Changes(val revision: Long, val tables: Map<String, List<WireRow>>)
+internal data class Changes(
+    val revision: Long,
+    val tables: Map<String, List<WireRow>>,
+    @Transient val includeStarterHistory: Boolean = false,
+    @Transient val supportsStarterAchievements: Boolean = false,
+)
 
 private data class Table(val name: String, val fields: String, val hasStatus: Boolean) {
     val columns = fields.split(" ")
@@ -38,6 +45,7 @@ private data class Batch(val request: Changes, val observed: Map<String, Map<Str
 internal class RoomExchange(private val room: AppDatabase, private val gate: UserAccessGate, private val history: ForecastHistory) {
     private val serial = Mutex()
     private var serverSupportsPlans = false
+    private var serverSupportsStarterAchievements = false
     private val db get() = room.openHelper.writableDatabase
 
     suspend fun awaitChange() {
@@ -53,17 +61,24 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
 
     suspend fun exchange(send: suspend (Changes) -> Changes) = serial.withLock {
         val batch = gate.use { room.withTransaction { capture() } } ?: return@withLock
-        // Older servers reject unknown table names but advertise supported tables in every response.
         val hasPlanEdits = batch.request.tables.getValue(PLAN_TABLE).isNotEmpty()
-        if (hasPlanEdits && !serverSupportsPlans) {
-            serverSupportsPlans = PLAN_TABLE in send(Changes(batch.request.revision, emptyMap())).tables
+        val hasStarterEdits = batch.request.tables.any { (table, rows) -> rows.any { isStarterRow(table, it) } }
+        if ((hasPlanEdits && !serverSupportsPlans) || (hasStarterEdits && !serverSupportsStarterAchievements)) {
+            val probe = send(Changes(batch.request.revision, emptyMap()))
+            serverSupportsPlans = PLAN_TABLE in probe.tables
+            serverSupportsStarterAchievements = probe.supportsStarterAchievements
         }
-        val request = if (serverSupportsPlans) batch.request else
-            batch.request.copy(tables = batch.request.tables - PLAN_TABLE)
+        val sendsPlans = serverSupportsPlans
+        val sendsStarters = serverSupportsStarterAchievements
+        val request = batch.request.copy(tables = batch.request.tables
+            .filterKeys { sendsPlans || it != PLAN_TABLE }
+            .mapValues { (table, rows) -> if (sendsStarters) rows else rows.filterNot { isStarterRow(table, it) } })
         val response = send(request)
         serverSupportsPlans = PLAN_TABLE in response.tables
-        // If the server was upgraded between requests, submit local plans before applying its copy.
-        check(!hasPlanEdits || !serverSupportsPlans || PLAN_TABLE in request.tables)
+        serverSupportsStarterAchievements = response.supportsStarterAchievements
+        // If the server just upgraded, submit pending local edits before applying their server copies.
+        check(!hasPlanEdits || !serverSupportsPlans || sendsPlans)
+        check(!hasStarterEdits || !serverSupportsStarterAchievements || sendsStarters)
         require(response.revision >= batch.request.revision)
         gate.use { room.withTransaction {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -82,6 +97,9 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
                     db.execSQL("INSERT OR REPLACE INTO sync_shadow (section,recordId,content) VALUES(?,?,?)",
                         arrayOf(table.name,id,table.signature(row, digest)))
                 }
+            }
+            if (request.includeStarterHistory && response.supportsStarterAchievements) {
+                db.execSQL("INSERT OR REPLACE INTO sync_shadow VALUES('capability','starter_achievements','1')")
             }
             history.checkpoint()
             db.execSQL("INSERT OR REPLACE INTO sync_shadow VALUES('cursor','','' || ?)",arrayOf(response.revision))
@@ -119,7 +137,16 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
             observed[table.name] = signatures
             table.name to changed
         }
-        return Batch(Changes(revision, dirty), observed)
+        val hasStarterHistory = db.query(
+            "SELECT 1 FROM sync_shadow WHERE section='capability' AND recordId='starter_achievements'",
+        ).use { it.moveToFirst() }
+        return Batch(Changes(revision, dirty, includeStarterHistory = !hasStarterHistory), observed)
+    }
+
+    private fun isStarterRow(table: String, row: WireRow): Boolean = when (table) {
+        "achievements" -> row["code"] in starterCodes
+        "xp_events" -> row["reason"] == "ACHIEVEMENT" && row["reasonRef"] in starterCodes
+        else -> false
     }
 
     private fun readRow(cursor: Cursor, table: Table): WireRow = buildMap {
@@ -150,6 +177,7 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
     }
 
     companion object {
+        private val starterCodes = AchievementRules.starterCodes.map { it.name }.toSet()
         private const val PLAN_TABLE = "forecast_plans"
         private val tables = listOf(
             Table("categories", "id key nameRu nameEn iconId isIncome isArchived legacyEmoji", false),

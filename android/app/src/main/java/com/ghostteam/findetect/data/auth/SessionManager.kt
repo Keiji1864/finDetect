@@ -186,6 +186,10 @@ class SessionManager @Inject constructor(
                 throw error
             } catch (_: Exception) { scope.syncFailed(true) }
         }
+        try { scope.snapshotAchievements() } catch (error: Exception) {
+            users.dispose(scope)
+            throw error
+        }
         users.publish(scope)
         val step = when {
             fromLogin && previousStep == OnboardingStep.DONE &&

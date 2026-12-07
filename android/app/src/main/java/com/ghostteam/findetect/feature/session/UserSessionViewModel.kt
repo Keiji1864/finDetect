@@ -9,6 +9,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class UserSessionUiState(val working: Boolean = false, val confirmLogout: Boolean = false, val error: Boolean = false)
@@ -21,6 +24,31 @@ class UserSessionViewModel @Inject constructor(private val auth: AuthRepository,
     val syncFailed = scope.syncFailed
     val state = mutableState.asStateFlow()
     private fun current() = (auth.state.value as? SessionState.Active)?.identity == owner
+
+    private val pendingAchievements = MutableStateFlow<List<AchievementCode>>(emptyList())
+    internal val achievementBanners = pendingAchievements.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val seen = scope.initialAchievements.toMutableSet()
+            combine(scope.achievements.observeEarned(), scope.settings.settings) { earned, settings ->
+                earned to settings.gameElementsEnabled
+            }.retryWhen { _, _ ->
+                if (!current()) return@retryWhen false
+                delay(5_000)
+                true
+            }.collect { (earned, enabled) ->
+                val new = earned.filter { seen.add(it.code) && !it.isLegacy }.map { it.code }
+                pendingAchievements.value = if (enabled) pendingAchievements.value + new else emptyList()
+            }
+        }
+    }
+
+    internal fun dismissAchievement(code: AchievementCode) {
+        if (pendingAchievements.value.firstOrNull() == code) {
+            pendingAchievements.value = pendingAchievements.value.drop(1)
+        }
+    }
 
     fun advance(step: OnboardingStep, onSaved: () -> Unit) = run {
         auth.advanceOnboarding(step)

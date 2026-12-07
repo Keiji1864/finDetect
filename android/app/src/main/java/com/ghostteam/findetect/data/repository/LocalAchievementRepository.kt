@@ -97,6 +97,15 @@ class LocalAchievementRepository @Inject constructor(
         awardPendingRewards()
     }
 
+    internal suspend fun earnedCodes() = dao.getEarned().map { it.code }.toSet()
+
+    internal suspend fun recordStarter(code: AchievementCode, now: Instant = clock.now()) = database.withTransaction {
+        check(code in AchievementRules.starterCodes)
+        val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val candidate = AchievementCandidate(code, today, now)
+        if (saveCandidate(candidate, isLegacy = false, now = now, today = today) != -1L) awardPendingRewards()
+    }
+
     internal suspend fun recordIncomeSchedule(today: LocalDate, now: Instant) = database.withTransaction {
         saveCandidate(AchievementCandidate(AchievementCode.FORECASTER, today, now), false, now, today)
         awardPendingRewards()
@@ -143,9 +152,9 @@ class LocalAchievementRepository @Inject constructor(
         }
     }
 
-    private suspend fun saveCandidate(candidate: AchievementCandidate, isLegacy: Boolean, now: Instant, today: LocalDate) {
+    private suspend fun saveCandidate(candidate: AchievementCandidate, isLegacy: Boolean, now: Instant, today: LocalDate): Long {
         // Completed-day conditions are timestamped when recognized, after their qualifying day ended.
-        dao.insertEarned(AchievementEntity(
+        return dao.insertEarned(AchievementEntity(
             code = candidate.code,
             earnedAt = candidate.occurredAt ?: now,
             earnedOn = if (candidate.occurredAt == null) today.toString() else candidate.qualifyingDate.toString(),
