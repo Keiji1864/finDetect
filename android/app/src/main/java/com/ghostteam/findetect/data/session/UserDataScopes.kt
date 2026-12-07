@@ -71,14 +71,19 @@ class UserDataScope internal constructor(
     }
     internal val exchange = com.ghostteam.findetect.data.sync.RoomExchange(database, gate, history)
     val settings = LocalSettingsRepository(device, preferences, database, gate, achievements, clock, history)
-    val accounts = LocalAccountRepository(database, database.accountDao(), database.accountDeletionDao(), clock, history)
-    val categories = LocalCategoryRepository(database, database.categoryDao(), preferences, gate)
+    val accounts = LocalAccountRepository(database, database.accountDao(), database.accountDeletionDao(), clock, history, achievements)
+    val categories = LocalCategoryRepository(database, database.categoryDao(), preferences, gate, achievements)
     val transactions = LocalTransactionRepository(database, database.transactionDao(), database.accountDao(),
         database.categoryDao(), database.transactionDeletionDao(), clock, history, xp, achievements)
     val adjustments = LocalBalanceAdjustmentRepository(database, database.adjustmentDao(), database.accountDao(),
         database.balanceDao(), database.balanceConfirmationDao(), clock, history)
     val balances = LocalBalanceRepository(database.balanceDao())
     val activity = LocalActivityRepository(database, database.activityDayDao(), clock, history, xp, achievements)
+
+    internal var initialAchievements: Set<com.ghostteam.findetect.domain.model.AchievementCode> = emptySet()
+        private set
+
+    internal suspend fun snapshotAchievements() { initialAchievements = achievements.earnedCodes() }
 
     private val lifetime = SupervisorJob()
     private val background = CoroutineScope(Dispatchers.IO + lifetime)
@@ -135,19 +140,22 @@ class UserDataScopes @Inject constructor(
         val gate = UserAccessGate()
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName(id))
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build()
+        var acquired = false
         try {
             initializer.initialize(database, id)
             database.categoryDao().insertMissing(defaultCategories)
             val pin = PinStorage(context, id, gate)
             pin.refresh()
-            UserDataScope(identity, database, gate, pin, device, preferences.forUser(id),
+            val store = preferences.acquire(id)
+            acquired = true
+            UserDataScope(identity, database, gate, pin, device, store,
                 clock, calculateStreak, calculateAchievements).also {
                 it.settings.initialize()
                 it.xp.initialize()
                 it.achievements.initialize()
             }
-        } catch (error: Exception) {
-            database.close()
+        } catch (error: Throwable) {
+            try { database.close() } finally { if (acquired) preferences.release(id) }
             throw error
         }
     }
@@ -161,22 +169,26 @@ class UserDataScopes @Inject constructor(
     internal suspend fun close() {
         val previous = current.value ?: return
         mutableCurrent.value = null
-        previous.gate.revoke()
-        notifications.cancel()
-        withContext(NonCancellable + Dispatchers.IO) {
-            previous.stopAchievementChecks()
-            previous.database.close()
+        try { notifications.cancel() } finally { dispose(previous) }
+    }
+
+    internal suspend fun dispose(scope: UserDataScope) = withContext(NonCancellable + Dispatchers.IO) {
+        scope.gate.revoke()
+        try {
+            scope.stopAchievementChecks()
+        } finally {
+            try { scope.database.close() } finally { preferences.release(scope.identity.userId) }
         }
     }
 
     internal suspend fun onboarding(userId: String, isRegistration: Boolean): OnboardingStep {
-        val stored = preferences.forUser(userId).data.first()[onboardingKey]
+        val stored = preferences.withStore(userId) { it.data.first()[onboardingKey] }
         return OnboardingStep.entries.firstOrNull { it.name == stored }
             ?: if (isRegistration) OnboardingStep.PIN_FIRST else OnboardingStep.DONE
     }
 
     internal suspend fun saveOnboarding(userId: String, step: OnboardingStep) {
-        preferences.forUser(userId).edit { it[onboardingKey] = step.name }
+        preferences.withStore(userId) { store -> store.edit { it[onboardingKey] = step.name } }
     }
 
     internal suspend fun resetPin(userId: String) = withContext(Dispatchers.IO) {
@@ -187,7 +199,7 @@ class UserDataScopes @Inject constructor(
         val name = databaseName(canonicalUserId(userId))
         if (context.getDatabasePath(name).exists()) check(context.deleteDatabase(name))
         PinStorage.clearStored(context, userId)
-        preferences.forUser(userId).edit { it.clear() }
+        preferences.withStore(userId) { store -> store.edit { it.clear() } }
     }
 
     private fun databaseName(id: String) = "findetective_user_$id.db"

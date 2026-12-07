@@ -1,6 +1,7 @@
 package com.ghostteam.findetect;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -43,6 +44,37 @@ public class FinanceController {
             new Table("forecast_days", "id currency day stamp accountIds fromUtc untilUtc limitMinor"),
             new Table("forecast_balances", "id currency stamp localDay targetDay rule accountIds balanceMinor"),
             new Table("personal_settings", "id gameEnabled reminderEnabled reminderHour modifiedAt nextIncomeDate incomeRepeat"));
+    private static final String STARTER_HEADER = "X-FinDetect-Starter-Achievements";
+    private static final String STARTER_CODES = "('FIRST_ACCOUNT','NO_SPEND_DAY','CUSTOM_CATEGORY')";
+
+    private enum StarterMode {
+        LEGACY, DELTA, FULL;
+
+        static StarterMode from(String header, HttpServletResponse response) {
+            if ("full".equals(header) || "delta".equals(header)) {
+                response.setHeader(STARTER_HEADER, "1");
+                return "full".equals(header) ? FULL : DELTA;
+            }
+            return LEGACY;
+        }
+
+        String revisionFilter(String starter) {
+            return this == FULL && starter != null ? " OR (" + starter + ")" : "";
+        }
+
+        String compatibilityFilter(String starter) {
+            return this == LEGACY && starter != null ? " AND NOT (" + starter + ")" : "";
+        }
+    }
+
+    private static String starterCondition(Table table) {
+        return switch (table.name()) {
+            case "achievements" -> "code IN " + STARTER_CODES;
+            case "xp_events" -> "reason='ACHIEVEMENT' AND coalesce(\"reasonRef\",'') IN " + STARTER_CODES;
+            default -> null;
+        };
+    }
+
     private static final Set<String> FLAGS = Set.of("isIncome","isArchived","includeInForecast","hadTransaction",
             "noSpendingConfirmed","counted","isLegacy","gameEnabled","reminderEnabled");
     private static final Set<String> TIMES = Set.of("modifiedAt","createdAt","updatedAt","deletedAt",
@@ -56,7 +88,8 @@ public class FinanceController {
             Map.entry("FIRST_CLUE",20), Map.entry("STREAK_3",20), Map.entry("STREAK_7",30),
             Map.entry("STREAK_14",50), Map.entry("STREAK_30",70), Map.entry("STREAK_100",100),
             Map.entry("BACK_IN_ACTION",30), Map.entry("FRESH_CLUES",50), Map.entry("WITHIN_LIMIT",70),
-            Map.entry("REACHED_INCOME",100), Map.entry("FORECASTER",20));
+            Map.entry("REACHED_INCOME",100), Map.entry("FORECASTER",20),
+            Map.entry("FIRST_ACCOUNT",10), Map.entry("NO_SPEND_DAY",10), Map.entry("CUSTOM_CATEGORY",10));
     private static final int MAX_BODY_BYTES = 4 * 1024 * 1024;
     private static final int PAGE_ROWS = 100;
     private static final int LEGACY_ROWS = 5_000;
@@ -78,7 +111,9 @@ public class FinanceController {
 
     @PostMapping("/sync")
     @Transactional
-    public Changes exchange(@RequestHeader(value="Authorization",required=false) String header, HttpServletRequest body) {
+    public Changes exchange(@RequestHeader(value="Authorization",required=false) String header,
+                            HttpServletRequest body, HttpServletResponse response) {
+        StarterMode mode = StarterMode.from(body.getHeader(STARTER_HEADER), response);
         UUID owner = auth.owner(header);
         Changes request = readChanges(body, LEGACY_ROWS);
         long current = lockedRevision(header, owner);
@@ -87,7 +122,7 @@ public class FinanceController {
         var result = new LinkedHashMap<String,List<Map<String,String>>>();
         for (Table table : TABLES) {
             var ids = submittedIds(table, request);
-            var delta = matchingRows(table, owner, request.revision(), ids, remaining + 1);
+            var delta = matchingRows(table, owner, request.revision(), ids, remaining + 1, mode);
             remaining -= delta.size();
             if (remaining < 0) throw tooLarge();
             result.put(table.name(), delta);
@@ -97,14 +132,16 @@ public class FinanceController {
 
     @PostMapping("/sync/push")
     @Transactional
-    public Changes push(@RequestHeader(value="Authorization",required=false) String header, HttpServletRequest body) {
+    public Changes push(@RequestHeader(value="Authorization",required=false) String header,
+                            HttpServletRequest body, HttpServletResponse response) {
+        StarterMode mode = StarterMode.from(body.getHeader(STARTER_HEADER), response);
         UUID owner = auth.owner(header);
         Changes request = readChanges(body, PAGE_ROWS);
         long next = save(owner, lockedRevision(header, owner), request);
         var result = new LinkedHashMap<String,List<Map<String,String>>>();
         for (Table table : TABLES) {
             var ids = submittedIds(table, request);
-            if (!ids.isEmpty()) result.put(table.name(), matchingRows(table, owner, next, ids, PAGE_ROWS));
+            if (!ids.isEmpty()) result.put(table.name(), matchingRows(table, owner, next, ids, PAGE_ROWS, mode == StarterMode.LEGACY ? mode : StarterMode.DELTA));
         }
         return new Changes(next, result);
     }
@@ -112,7 +149,8 @@ public class FinanceController {
     @GetMapping("/sync/page")
     @Transactional
     public Page page(@RequestHeader(value="Authorization",required=false) String header,
-                     @RequestParam long revision, @RequestParam(required=false) Long snapshot,
+                     @RequestHeader(value=STARTER_HEADER,required=false) String starterHeader,
+                     HttpServletResponse response, @RequestParam long revision, @RequestParam(required=false) Long snapshot,
                      @RequestParam(defaultValue="0") int section, @RequestParam(required=false) String after) {
         UUID owner = auth.owner(header);
         long current = lockedRevision(header, owner);
@@ -120,12 +158,15 @@ public class FinanceController {
                 (after != null && (after.isBlank() || after.length() > 256)) ||
                 (snapshot == null && (section != 0 || after != null))) throw invalid();
         if (snapshot != null && snapshot != current) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        StarterMode mode = StarterMode.from(starterHeader, response);
         for (int i = section; i < TABLES.size(); i++) {
             Table table = TABLES.get(i);
             String key = quote(table.key()) + "::text COLLATE \"C\"";
             String lowerBound = after != null ? " AND " + key + ">?" : "";
+            String starter = starterCondition(table);
             String sql = "SELECT " + table.projection() + " FROM " + table.name() +
-                    " WHERE user_id=? AND revision>?" + lowerBound + " ORDER BY " + key + " LIMIT " + (PAGE_ROWS + 1);
+                    " WHERE user_id=? AND (revision>?" + mode.revisionFilter(starter) + ")" +
+                    mode.compatibilityFilter(starter) + lowerBound + " ORDER BY " + key + " LIMIT " + (PAGE_ROWS + 1);
             Object[] args = after != null ? new Object[]{owner, revision, after} : new Object[]{owner, revision};
             var rows = db.query(sql, (rs,n) -> read(table,rs), args);
             if (rows.size() > PAGE_ROWS) {
@@ -192,10 +233,13 @@ public class FinanceController {
                 .map(row -> row.get(table.key())).toList();
     }
 
-    private List<Map<String,String>> matchingRows(Table table, UUID owner, long revision, List<String> ids, int limit) {
+    private List<Map<String,String>> matchingRows(Table table, UUID owner, long revision, List<String> ids,
+                                                  int limit, StarterMode mode) {
+        String starter = starterCondition(table);
         return db.query("SELECT "+table.projection()+" FROM "+table.name()+
                 " WHERE user_id=? AND (revision>? OR "+quote(table.key())+
-                "::text IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))) ORDER BY "+quote(table.key())+" LIMIT ?",
+                "::text IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))"+mode.revisionFilter(starter)+")"+
+                mode.compatibilityFilter(starter)+" ORDER BY "+quote(table.key())+" LIMIT ?",
                 (rs,i)->read(table,rs), owner, revision, json.writeValueAsString(ids), limit);
     }
 

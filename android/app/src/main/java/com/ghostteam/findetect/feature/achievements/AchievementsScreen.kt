@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.domain.model.AchievementRules
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinButtonStyle
 import com.ghostteam.findetect.core.designsystem.component.FinNotice
@@ -40,8 +41,9 @@ fun AchievementsScreen(state: AchievementsScreenState, onBack: () -> Unit, onRet
                 val badges = progress.achievements.sortedBy {
                     when {
                         it.earned != null -> 0
-                        it.code == goal -> 1
-                        else -> 2
+                        it.code in AchievementRules.starterCodes -> 1
+                        it.code == goal -> 2
+                        else -> 3
                     }
                 }
                 AchievementGrid(badges, goal)

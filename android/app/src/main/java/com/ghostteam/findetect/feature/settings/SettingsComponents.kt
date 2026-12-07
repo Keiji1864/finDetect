@@ -1,6 +1,13 @@
 package com.ghostteam.findetect.feature.settings
 
 import android.content.res.Configuration
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,14 +70,20 @@ internal fun SettingsChoiceSheet(
     onDismiss: () -> Unit,
 ) {
     FinBottomSheet(onDismiss = onDismiss) {
-        Text(text = title, style = FinTheme.typography.sheetTitle, color = FinTheme.colors.navy)
-        options.forEachIndexed { index, option ->
-            FinRow(
-                title = option,
-                inSheet = true,
-                onClick = { onSelect(index) },
-                trailing = { FinRadio(selected = index == selectedIndex, onClick = null) },
-            )
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(text = title, style = FinTheme.typography.sheetTitle, color = FinTheme.colors.navy)
+            options.forEachIndexed { index, option ->
+                FinRow(
+                    title = option,
+                    modifier = Modifier.semantics {
+                        role = Role.RadioButton
+                        selected = index == selectedIndex
+                    },
+                    inSheet = true,
+                    onClick = { onSelect(index) },
+                    trailing = { FinRadio(selected = index == selectedIndex, onClick = null) },
+                )
+            }
         }
     }
 }

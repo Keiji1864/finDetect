@@ -5,15 +5,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+
+private val LocalEnhancedReadability = staticCompositionLocalOf { false }
 
 /**
- * Корневая тема приложения
- * Тёмной темы нет
+ * Светлая тема FinDetect. [enhancedReadability] увеличивает подписи и усиливает контраст текста.
  */
 @Composable
-fun FinDetectTheme(content: @Composable () -> Unit) {
-    val colors = LightFinColors
-    val typography = FinTypography()
+fun FinDetectTheme(enhancedReadability: Boolean = false, content: @Composable () -> Unit) {
+    val colors = if (enhancedReadability) ReadableFinColors else LightFinColors
+    val typography = if (enhancedReadability) ReadableFinTypography else FinTypography()
     val shapes = FinShapes()
 
     val materialScheme = lightColorScheme(
@@ -56,6 +59,7 @@ fun FinDetectTheme(content: @Composable () -> Unit) {
     )
 
     CompositionLocalProvider(
+        LocalEnhancedReadability provides enhancedReadability,
         LocalFinColors provides colors,
         LocalFinTypography provides typography,
         LocalFinShapes provides shapes,
@@ -70,6 +74,13 @@ fun FinDetectTheme(content: @Composable () -> Unit) {
 }
 
 object FinTheme {
+    val enhancedReadability: Boolean
+        @Composable @ReadOnlyComposable get() = LocalEnhancedReadability.current
+
+    /** Extra space for labels and values when either the app or the system enlarges text. */
+    val largeTextLayout: Boolean
+        @Composable @ReadOnlyComposable get() = enhancedReadability || LocalDensity.current.fontScale >= 1.4f
+
     val colors: FinColors
         @Composable @ReadOnlyComposable get() = LocalFinColors.current
     val typography: FinTypography

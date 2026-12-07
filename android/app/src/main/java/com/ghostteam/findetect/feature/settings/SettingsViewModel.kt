@@ -3,6 +3,7 @@ package com.ghostteam.findetect.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.data.reminder.ReminderNotifications
+import com.ghostteam.findetect.data.session.DevicePreferences
 import com.ghostteam.findetect.core.time.LocalDayObserver
 import com.ghostteam.findetect.domain.model.IncomeSchedule
 import com.ghostteam.findetect.domain.model.AppSettings
@@ -41,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val pin: PinRepository,
     private val notifications: ReminderNotifications,
+    private val devicePreferences: DevicePreferences,
     days: LocalDayObserver,
 ) : ViewModel() {
     val today = days.observe().map { it.date }
@@ -64,6 +66,10 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshSystemPermission() { mutableState.update { it.copy(notificationsAllowed = notifications.allowed()) } }
     fun retryRead() { reload.value += 1 }
+    fun setEnhancedReadability(enabled: Boolean) = save(requirePersonalSettings = false) {
+        devicePreferences.setEnhancedReadability(enabled)
+    }
+
     fun setGameEnabled(enabled: Boolean) = save { repository.setGameElementsEnabled(enabled) }
     fun setReminderEnabled(enabled: Boolean) = save { repository.setDailyReminderEnabled(enabled) }
     fun setReminderHour(hour: Int) = save { repository.setDailyReminderHour(hour) }
@@ -72,8 +78,8 @@ class SettingsViewModel @Inject constructor(
         onSaved()
     }
 
-    private fun save(block: suspend () -> Unit) {
-        if (state.value.settings == null || state.value.saving) return
+    private fun save(requirePersonalSettings: Boolean = true, block: suspend () -> Unit) {
+        if (state.value.saving || (requirePersonalSettings && state.value.settings == null)) return
         mutableState.update { it.copy(saving = true, writeError = false) }
         viewModelScope.launch {
             try { block() }

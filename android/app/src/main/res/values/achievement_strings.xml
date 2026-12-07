@@ -36,4 +36,12 @@
         <item quantity="many">Поддерживайте серию %1$d активных дней.</item>
         <item quantity="other">Поддерживайте серию %1$d активных дней.</item>
     </plurals>
+    <string name="achievement_first_account">Первый счёт</string>
+    <string name="achievement_no_spend_day">День без трат</string>
+    <string name="achievement_custom_category">Своя категория</string>
+    <string name="achievement_first_account_condition">Создайте свой первый счёт.</string>
+    <string name="achievement_no_spend_day_condition">Подтвердите день без расходов.</string>
+    <string name="achievement_custom_category_condition">Создайте собственную категорию доходов или расходов.</string>
+    <string name="achievement_unlocked">Достижение открыто</string>
+    <string name="achievement_dismiss_banner">Скрыть достижение</string>
 </resources>

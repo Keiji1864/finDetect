@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import com.ghostteam.findetect.core.designsystem.component.FinNotice
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,32 +25,39 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.feature.prototype.DisplayRow
 
-private enum class AppearanceSheet { Theme, Language }
+private enum class AppearanceSheet { Readability, Language }
 
 /** Оформление и язык (Figma 07). */
 @Composable
-fun AppearanceSettingsScreen(onBack: () -> Unit = {}) {
-    var theme by rememberSaveable { mutableIntStateOf(0) }
+fun AppearanceSettingsScreen(
+    onBack: () -> Unit = {},
+    onReadabilityChange: (Boolean) -> Unit = {},
+    saving: Boolean = false,
+    writeError: Boolean = false,
+) {
+    val enhanced = FinTheme.enhancedReadability
     val activity = LocalActivity.current
     val language = if (LocalConfiguration.current.locales[0].language == "en") AppLanguage.EN else AppLanguage.RU
     var sheet by rememberSaveable { mutableStateOf<AppearanceSheet?>(null) }
 
-    val themes = listOf(R.string.ui_theme_light, R.string.ui_theme_dark, R.string.ui_theme_system)
+    val modes = listOf(R.string.readability_standard, R.string.readability_enhanced)
         .map { stringResource(it) }
     val languages = listOf(R.string.ui_language_ru, R.string.ui_language_en)
         .map { stringResource(it) }
 
     FinSubScreen(title = stringResource(R.string.ui_settings_appearance), onBack = onBack) {
         FinSelectField(
-            label = stringResource(R.string.ui_theme),
-            value = themes[theme],
-            onClick = { sheet = AppearanceSheet.Theme },
+            label = stringResource(R.string.readability_title),
+            value = modes[if (enhanced) 1 else 0],
+            enabled = !saving,
+            onClick = { sheet = AppearanceSheet.Readability },
         )
         FinSelectField(
             label = stringResource(R.string.ui_language),
             value = languages[language.ordinal],
             onClick = { sheet = AppearanceSheet.Language },
         )
+        if (writeError) FinNotice(stringResource(R.string.settings_write_error))
         ApplicationIconSettings()
         FinCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -62,11 +69,14 @@ fun AppearanceSettingsScreen(onBack: () -> Unit = {}) {
     }
 
     when (sheet) {
-        AppearanceSheet.Theme -> SettingsChoiceSheet(
-            title = stringResource(R.string.ui_theme),
-            options = themes,
-            selectedIndex = theme,
-            onSelect = { theme = it; sheet = null },
+        AppearanceSheet.Readability -> SettingsChoiceSheet(
+            title = stringResource(R.string.readability_title),
+            options = modes,
+            selectedIndex = if (enhanced) 1 else 0,
+            onSelect = { index ->
+                sheet = null
+                if ((index == 1) != enhanced) onReadabilityChange(index == 1)
+            },
             onDismiss = { sheet = null },
         )
         AppearanceSheet.Language -> SettingsChoiceSheet(
@@ -90,4 +100,4 @@ fun AppearanceSettingsScreen(onBack: () -> Unit = {}) {
 @Preview(showBackground = true, showSystemUi = true, widthDp = 412, heightDp = 892)
 @Preview(showBackground = true, widthDp = 360, heightDp = 740, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun AppearanceSettingsScreenPreview() { FinDetectTheme { AppearanceSettingsScreen() } }
+private fun AppearanceSettingsScreenPreview() { FinDetectTheme(enhancedReadability = true) { AppearanceSettingsScreen() } }

@@ -8,6 +8,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +25,17 @@ private val Context.deviceSettings by preferencesDataStore(name = "settings")
 @Singleton
 class DevicePreferences @Inject constructor(@ApplicationContext private val context: Context) {
     val store = context.deviceSettings
+    val enhancedReadability = store.data.map { it[readabilityKey] ?: false }
+        .distinctUntilChanged()
+        .retryWhen { error, _ ->
+            if (error !is IOException) return@retryWhen false
+            delay(1_000)
+            true
+        }
+
+    suspend fun setEnhancedReadability(enabled: Boolean) {
+        store.edit { it[readabilityKey] = enabled }
+    }
 
     suspend fun discardLegacyData() = withContext(Dispatchers.IO) {
         if (store.data.first()[legacyDiscarded] == true) return@withContext
@@ -56,6 +72,7 @@ class DevicePreferences @Inject constructor(@ApplicationContext private val cont
     }
 
     private companion object {
+        val readabilityKey = booleanPreferencesKey("enhanced_readability")
         val legacyDiscarded = booleanPreferencesKey("session_legacy_discarded_v1")
         val reminderDates = stringSetPreferencesKey("daily_reminder_dates")
         val blockedSession = stringPreferencesKey("blocked_session_id")

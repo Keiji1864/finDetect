@@ -101,8 +101,11 @@ class SessionManager @Inject constructor(
                         saved?.reauthenticationReason ?: ReauthenticationReason.SESSION_EXPIRED)
                     else -> mutableState.value = SessionState.SignedOut
                 }
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutableState.value = recovery ?: SessionState.StorageError(); closeUserScope() }
+            } catch (error: Exception) {
+                mutableState.value = recovery ?: SessionState.StorageError()
+                closeUserScope()
+                if (error is CancellationException) throw error
+            }
             finally { restoreFinished = true }
         }
     }
@@ -180,8 +183,14 @@ class SessionManager @Inject constructor(
                 val api = finance.get()
                 val token = checkNotNull(saved.accessToken)
                 scope.exchange.exchange({ api.initial(it, token) }, api.initialPaged(token))
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { scope.syncFailed(true) }
+            } catch (error: CancellationException) {
+                users.dispose(scope)
+                throw error
+            } catch (_: Exception) { scope.syncFailed(true) }
+        }
+        try { scope.snapshotAchievements() } catch (error: Exception) {
+            users.dispose(scope)
+            throw error
         }
         users.publish(scope)
         val step = when {
@@ -226,8 +235,10 @@ class SessionManager @Inject constructor(
 
     fun isCurrent(identity: SessionIdentity): Boolean = (state.value as? SessionState.Active)?.identity == identity
 
-    suspend fun invalidate(identity: SessionIdentity) = onSession {
-        if (isCurrent(identity)) expireLocked(resetPin = false)
+    suspend fun invalidate(rejected: AccessCredentials): Boolean = onSession {
+        if (credentialsLocked() != rejected) return@onSession false
+        expireLocked(resetPin = false)
+        true
     }
 
     override suspend fun changePassword(owner: SessionIdentity, currentPassword: String, newPassword: String) {

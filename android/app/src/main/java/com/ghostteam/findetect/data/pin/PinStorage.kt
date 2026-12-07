@@ -1,6 +1,8 @@
 package com.ghostteam.findetect.data.pin
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -28,6 +30,7 @@ import org.json.JSONObject
 class PinStorage(context: Context, userId: String, private val gate: UserAccessGate) : PinRepository {
     private val owner = canonicalUserId(userId)
     private val preferences = context.getSharedPreferences("pin_security_$owner", Context.MODE_PRIVATE)
+    private val resolver = context.applicationContext.contentResolver
     private val keyAlias = "findetect.pin.v2.$owner"
     private val mutableStatus = MutableStateFlow(PinStatus.LOADING)
     override val status = mutableStatus.asStateFlow()
@@ -78,19 +81,26 @@ class PinStorage(context: Context, userId: String, private val gate: UserAccessG
         requireValid(pin)
         val record = readSafely() ?: return PinResult.StorageError
         val now = System.currentTimeMillis()
-        if (record.blockedUntil > now) {
-            // A manual clock rollback must not turn a 30-second pause into a permanent lockout.
-            if (record.blockedUntil - now > 30_000 && writeSafely(record.copy(blockedUntil = now + 30_000)) != PinResult.Success) {
-                return PinResult.StorageError
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT, -1)
+        if (record.blockedUntil != 0L) {
+            val sameBoot = boot >= 0 && record.boot == boot
+            val remaining = (if (sameBoot) record.elapsedDeadline - elapsed else record.blockedUntil - now)
+                .coerceIn(0L, PAUSE_MS)
+            if (remaining > 0) {
+                if (!sameBoot && (boot >= 0 || record.blockedUntil > now + PAUSE_MS)) {
+                    val migrated = record.copy(blockedUntil = now + remaining, elapsedDeadline = elapsed + remaining, boot = boot)
+                    if (writeSafely(migrated) != PinResult.Success) return PinResult.StorageError
+                }
+                return PinResult.Throttled(((remaining + 999) / 1000).toInt())
             }
-            return PinResult.Throttled(((record.blockedUntil - now + 999) / 1000).coerceAtMost(30).toInt())
         }
         val correct = MessageDigest.isEqual(record.verifier, verifier(pin, record.salt))
         val failures = if (record.blockedUntil != 0L) 0 else record.failures
-        val next = if (correct) record.copy(failures = 0, blockedUntil = 0) else record.copy(
-            failures = failures + 1,
-            blockedUntil = if (failures + 1 >= 5) now + 30_000 else 0,
-        )
+        val nextFailures = if (correct) 0 else failures + 1
+        val next = if (nextFailures >= 5) record.copy(failures = nextFailures, blockedUntil = now + PAUSE_MS,
+            elapsedDeadline = elapsed + PAUSE_MS, boot = boot)
+        else record.copy(failures = nextFailures, blockedUntil = 0, elapsedDeadline = 0, boot = -1)
         if (writeSafely(next) != PinResult.Success) return PinResult.StorageError
         return if (correct) PinResult.Success else if (next.blockedUntil > now) PinResult.Throttled(30) else PinResult.Incorrect
     }
@@ -115,6 +125,7 @@ class PinStorage(context: Context, userId: String, private val gate: UserAccessG
                 Base64.decode(json.getString("salt"), Base64.NO_WRAP),
                 Base64.decode(json.getString("verifier"), Base64.NO_WRAP),
                 json.getInt("failures"), json.getLong("blockedUntil"),
+                json.optLong("elapsedDeadline", 0), json.optInt("boot", -1),
             )
             check(record.salt.size == 16 && record.verifier.size == 32 && record.failures >= 0)
             mutableStatus.value = PinStatus.ENABLED
@@ -131,6 +142,7 @@ class PinStorage(context: Context, userId: String, private val gate: UserAccessG
             .put("salt", Base64.encodeToString(record.salt, Base64.NO_WRAP))
             .put("verifier", Base64.encodeToString(record.verifier, Base64.NO_WRAP))
             .put("failures", record.failures).put("blockedUntil", record.blockedUntil)
+            .put("elapsedDeadline", record.elapsedDeadline).put("boot", record.boot)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(allowNewKey))
         val payload = Base64.encodeToString(cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
@@ -178,8 +190,10 @@ class PinStorage(context: Context, userId: String, private val gate: UserAccessG
     }
 
     private fun requireValid(pin: String) { require(pin.length == 4 && pin.all { it in '0'..'9' }) }
-    private data class Record(val salt: ByteArray, val verifier: ByteArray, val failures: Int, val blockedUntil: Long)
+    private data class Record(val salt: ByteArray, val verifier: ByteArray, val failures: Int,
+        val blockedUntil: Long, val elapsedDeadline: Long = 0, val boot: Int = -1)
     companion object {
+        private const val PAUSE_MS = 30_000L
         internal fun clearStored(context: Context, userId: String) {
             val id = canonicalUserId(userId)
             check(context.getSharedPreferences("pin_security_$id", Context.MODE_PRIVATE).edit().clear().commit())

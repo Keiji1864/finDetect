@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -52,6 +54,7 @@ internal fun FinEmailCodeInput(
     cellAspectRatio: Float = 0.8f,
 ) {
     val colors = FinTheme.colors
+    val minCellHeight = with(LocalDensity.current) { FinTheme.typography.heading.lineHeight.toDp() }
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = code,
@@ -79,7 +82,7 @@ internal fun FinEmailCodeInput(
                         val borderWidth = if (active || isError) 2.dp else FinDimens.borderWidth
                         val shape = FinTheme.shapes.r12
                         Box(
-                            modifier = Modifier.weight(1f).aspectRatio(cellAspectRatio).clip(shape)
+                            modifier = Modifier.weight(1f).heightIn(min = minCellHeight).aspectRatio(cellAspectRatio).clip(shape)
                                 .background(colors.white).border(borderWidth, borderColor, shape),
                             contentAlignment = Alignment.Center,
                         ) {

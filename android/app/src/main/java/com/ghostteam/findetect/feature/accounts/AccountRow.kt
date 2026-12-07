@@ -65,6 +65,7 @@ fun AccountRow(
         onClick = if (enabled) onEdit else null,
         containerColor = container,
         titleColor = ink,
+        trailingBelow = FinTheme.largeTextLayout,
         leading = {
             FinIconTile(background = tile) {
                 Icon(painterResource(financeIcon(account.iconId).drawableResource), null,

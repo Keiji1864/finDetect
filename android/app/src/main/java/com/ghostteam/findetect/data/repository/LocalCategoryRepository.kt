@@ -11,6 +11,7 @@ import com.ghostteam.findetect.data.local.defaultCategories
 import com.ghostteam.findetect.data.mapper.toDomain
 import com.ghostteam.findetect.data.mapper.toEntity
 import com.ghostteam.findetect.data.session.UserAccessGate
+import com.ghostteam.findetect.domain.model.AchievementCode
 import com.ghostteam.findetect.domain.model.Category
 import com.ghostteam.findetect.domain.model.CategoryNames
 import com.ghostteam.findetect.domain.model.CategorySetting
@@ -26,6 +27,7 @@ class LocalCategoryRepository(
     private val categoryDao: CategoryDao,
     private val preferences: DataStore<Preferences>,
     private val gate: UserAccessGate,
+    private val achievements: LocalAchievementRepository,
 ) : CategoryRepository {
     override fun observeAvailable(isIncome: Boolean): Flow<List<Category>> =
         combine(observeSettings(isIncome), categoryDao.observeUsageCounts(isIncome)) { settings, counts ->
@@ -77,17 +79,13 @@ class LocalCategoryRepository(
         val title = name.trim()
         require(title.length in 1..Category.MAX_CUSTOM_NAME_LENGTH)
         val id = UUID.randomUUID().toString()
-        saveCatalogue(
-            listOf(
-                Category(
-                    id = id,
-                    key = Category.customKey(id),
-                    names = CategoryNames(title, title),
-                    iconId = icon.key,
-                    isIncome = isIncome,
-                ),
-            ),
-        )
+        val category = Category(id, Category.customKey(id), CategoryNames(title, title), icon.key, isIncome)
+        gate.use {
+            database.withTransaction {
+                categoryDao.upsertAll(listOf(category.toEntity()))
+                achievements.recordStarter(AchievementCode.CUSTOM_CATEGORY)
+            }
+        }
     }
 
     override suspend fun setEnabled(id: String, enabled: Boolean) {

@@ -5,6 +5,8 @@ object AchievementRules {
     const val COMEBACK_DAYS = 3
     const val FRESH_CLUES_DAYS = 7
 
+    val starterCodes = setOf(AchievementCode.FIRST_ACCOUNT, AchievementCode.NO_SPEND_DAY, AchievementCode.CUSTOM_CATEGORY)
+
     val rewards: Map<AchievementCode, Int> = mapOf(
         AchievementCode.FIRST_CLUE to 20,
         AchievementCode.STREAK_3 to 20,
@@ -17,6 +19,9 @@ object AchievementRules {
         AchievementCode.WITHIN_LIMIT to 70,
         AchievementCode.REACHED_INCOME to 100,
         AchievementCode.FORECASTER to 20,
+        AchievementCode.FIRST_ACCOUNT to 10,
+        AchievementCode.NO_SPEND_DAY to 10,
+        AchievementCode.CUSTOM_CATEGORY to 10,
     )
 
     val streakTargets: Map<AchievementCode, Int> = mapOf(
@@ -27,7 +32,7 @@ object AchievementRules {
         AchievementCode.STREAK_100 to 100,
     )
 
-    val supportedCodes: Set<AchievementCode> = streakTargets.keys + setOf(
+    val supportedCodes: Set<AchievementCode> = starterCodes + streakTargets.keys + setOf(
         AchievementCode.FIRST_CLUE, AchievementCode.BACK_IN_ACTION, AchievementCode.FRESH_CLUES,
     )
 

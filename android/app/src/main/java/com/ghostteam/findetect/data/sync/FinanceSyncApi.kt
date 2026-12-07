@@ -7,9 +7,11 @@ import com.ghostteam.findetect.domain.model.SessionIdentity
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.*
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthClient private val startup: HttpClient) {
     @Serializable
@@ -18,6 +20,7 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
         val tables: Map<String, List<WireRow>>,
         val nextSection: Int? = null,
         val nextAfter: String? = null,
+        @Transient val supportsStarterAchievements: Boolean = false,
     )
 
     internal fun paged(owner: SessionIdentity) = Paged(client) { attributes.put(SessionOwner, owner) }
@@ -27,10 +30,17 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
         private val client: HttpClient,
         private val authorize: HttpRequestBuilder.() -> Unit,
     ) {
-        suspend fun page(revision: Long, snapshot: Long? = null, section: Int = 0, after: String? = null): Page? {
+        suspend fun page(
+            revision: Long,
+            snapshot: Long? = null,
+            section: Int = 0,
+            after: String? = null,
+            includeStarterHistory: Boolean = false,
+        ): Page? {
             val response = try {
                 client.get("sync/page") {
                     authorize()
+                    starterHeader(includeStarterHistory)
                     parameter("revision", revision)
                     if (snapshot != null) parameter("snapshot", snapshot)
                     parameter("section", section)
@@ -42,34 +52,48 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
             }
             if (response.status == HttpStatusCode.NotFound && snapshot == null) return null
             check(response.status == HttpStatusCode.OK)
-            return response.body()
+            return response.body<Page>().copy(supportsStarterAchievements = response.headers[STARTER_HEADER] == "1")
         }
 
         suspend fun push(data: Changes): Changes {
             val response = client.post("sync/push") {
                 authorize()
-                contentType(ContentType.Application.Json)
-                setBody(data)
+                syncBody(data)
             }
             check(response.status == HttpStatusCode.OK)
-            return response.body()
+            return response.readChanges()
         }
     }
 
     internal suspend fun exchange(data: Changes, owner: SessionIdentity): Changes = client.post("sync") {
-        attributes.put(SessionOwner,owner)
-        contentType(ContentType.Application.Json)
-        setBody(data)
-    }.body()
+        attributes.put(SessionOwner, owner)
+        syncBody(data)
+    }.readChanges()
 
     // During activation the bearer belongs to the newly authenticated user; SessionManager is still locked.
     internal suspend fun initial(data: Changes, token: String): Changes {
         val response = startup.post("sync") {
             bearerAuth(token)
+            syncBody(data)
+        }
+        check(response.status == HttpStatusCode.OK)
+        return response.readChanges()
+    }
+
+    private companion object {
+        const val STARTER_HEADER = "X-FinDetect-Starter-Achievements"
+
+        fun HttpRequestBuilder.starterHeader(includeHistory: Boolean) {
+            header(STARTER_HEADER, if (includeHistory) "full" else "delta")
+        }
+
+        fun HttpRequestBuilder.syncBody(data: Changes) {
+            starterHeader(data.includeStarterHistory)
             contentType(ContentType.Application.Json)
             setBody(data)
         }
-        check(response.status == HttpStatusCode.OK)
-        return response.body()
+
+        suspend fun HttpResponse.readChanges(): Changes =
+            body<Changes>().copy(supportsStarterAchievements = headers[STARTER_HEADER] == "1")
     }
 }

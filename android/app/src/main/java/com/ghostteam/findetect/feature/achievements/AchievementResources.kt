@@ -29,11 +29,17 @@ internal fun AchievementCode.nameRes(): Int = when (this) {
     AchievementCode.WITHIN_LIMIT -> R.string.achievement_within_limit
     AchievementCode.REACHED_INCOME -> R.string.achievement_reached_income
     AchievementCode.FORECASTER -> R.string.achievement_forecaster
+    AchievementCode.FIRST_ACCOUNT -> R.string.achievement_first_account
+    AchievementCode.NO_SPEND_DAY -> R.string.achievement_no_spend_day
+    AchievementCode.CUSTOM_CATEGORY -> R.string.achievement_custom_category
 }
 
 @DrawableRes
 internal fun AchievementCode.iconRes(): Int = when (this) {
     AchievementCode.FIRST_CLUE -> R.drawable.ic_trophy
+    AchievementCode.FIRST_ACCOUNT -> R.drawable.ic_wallet
+    AchievementCode.NO_SPEND_DAY -> R.drawable.ic_check
+    AchievementCode.CUSTOM_CATEGORY -> R.drawable.ic_spark
     AchievementCode.STREAK_3, AchievementCode.STREAK_7, AchievementCode.STREAK_14,
     AchievementCode.STREAK_30, AchievementCode.STREAK_100 -> R.drawable.ic_flame
     AchievementCode.BACK_IN_ACTION -> R.drawable.ic_spark
@@ -54,6 +60,9 @@ internal fun achievementCondition(code: AchievementCode): String {
         AchievementCode.WITHIN_LIMIT -> R.string.achievement_within_limit_condition
         AchievementCode.REACHED_INCOME -> R.string.achievement_reached_income_condition
         AchievementCode.FORECASTER -> R.string.achievement_forecaster_condition
+        AchievementCode.FIRST_ACCOUNT -> R.string.achievement_first_account_condition
+        AchievementCode.NO_SPEND_DAY -> R.string.achievement_no_spend_day_condition
+        AchievementCode.CUSTOM_CATEGORY -> R.string.achievement_custom_category_condition
         else -> error("Streak condition must have a configured target")
     })
 }

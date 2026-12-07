@@ -108,7 +108,7 @@ internal fun AchievementGrid(badges: List<AchievementProgress>, goal: Achievemen
                     horizontalArrangement = Arrangement.spacedBy(FinSpacing.m),
                 ) {
                     row.forEach { badge ->
-                        AchievementCard(badge, badge.code == goal, Modifier.weight(1f).fillMaxHeight())
+                        AchievementCard(badge, badge.code == goal || badge.code in AchievementRules.starterCodes, Modifier.weight(1f).fillMaxHeight())
                     }
                     if (row.size < columns) Spacer(Modifier.weight(1f))
                 }

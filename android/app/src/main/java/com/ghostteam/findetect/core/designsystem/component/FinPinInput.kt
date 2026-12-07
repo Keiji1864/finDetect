@@ -50,7 +50,7 @@ fun FinPinInput(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewport),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height((viewport / 2 - 100.dp).coerceAtLeast(8.dp)))
+            Spacer(Modifier.height(if (FinTheme.largeTextLayout) 16.dp else (viewport / 2 - 100.dp).coerceAtLeast(8.dp)))
             Text(title, style = FinTheme.typography.heading, color = FinTheme.colors.navy, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.ui_pin_hint), style = FinTheme.typography.caption, color = FinTheme.colors.muted, textAlign = TextAlign.Center)
@@ -102,7 +102,7 @@ internal fun PinDots(filled: Int, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun PinKey(modifier: Modifier, enabled: Boolean, onClick: () -> Unit, action: Boolean = false, height: Dp = 56.dp, content: @Composable () -> Unit) {
-    Box(modifier.height(height).clip(FinTheme.shapes.r12).background(if (action) FinTheme.colors.paper else FinTheme.colors.white)
+    Box(modifier.heightIn(min = height).clip(FinTheme.shapes.r12).background(if (action) FinTheme.colors.paper else FinTheme.colors.white)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 

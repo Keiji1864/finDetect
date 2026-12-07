@@ -9,6 +9,7 @@ import com.ghostteam.findetect.data.mapper.toDomain
 import com.ghostteam.findetect.data.mapper.toEntity
 import com.ghostteam.findetect.data.mapper.toUpsertRequest
 import com.ghostteam.findetect.domain.model.Account
+import com.ghostteam.findetect.domain.model.AchievementCode
 import com.ghostteam.findetect.domain.model.AccountManagementError
 import com.ghostteam.findetect.domain.model.AccountManagementException
 import com.ghostteam.findetect.domain.model.PendingAccountDeletion
@@ -27,6 +28,7 @@ class LocalAccountRepository @Inject constructor(
     private val deletionDao: AccountDeletionDao,
     private val clock: Clock,
     private val history: ForecastHistory,
+    private val achievements: LocalAchievementRepository,
 ) : AccountRepository {
     override fun observeActive(currency: String?): Flow<List<Account>> =
         accountDao.observeActive(currency).map { rows -> rows.map { it.toDomain() } }
@@ -48,6 +50,7 @@ class LocalAccountRepository @Inject constructor(
         local.toUpsertRequest()
         val entity = local.toEntity()
         accountDao.insert(entity)
+        achievements.recordStarter(AchievementCode.FIRST_ACCOUNT)
         entity.toDomain()
     }
 

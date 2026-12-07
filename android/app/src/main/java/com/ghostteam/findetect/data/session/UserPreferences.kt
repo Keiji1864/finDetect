@@ -10,20 +10,50 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** One DataStore instance per file, including when an account logs out and returns. */
+/** Keep one DataStore per open file until its last user releases it. */
 @Singleton
 class UserPreferences @Inject constructor(@ApplicationContext private val context: Context) {
-    private val stores = mutableMapOf<String, DataStore<Preferences>>()
+    private data class Entry(val store: DataStore<Preferences>, val job: Job, var users: Int = 0)
+    private val mutex = Mutex()
+    private val stores = mutableMapOf<String, Entry>()
 
-    @Synchronized
-    fun forUser(userId: String): DataStore<Preferences> {
+    internal suspend fun acquire(userId: String): DataStore<Preferences> = mutex.withLock {
         val id = canonicalUserId(userId)
-        return stores.getOrPut(id) {
-            PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("user_$id") }
+        val entry = stores.getOrPut(id) {
+            val job = SupervisorJob()
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) {
+                context.preferencesDataStoreFile("user_$id")
+            }
+            Entry(store, job)
         }
+        entry.users++
+        entry.store
+    }
+
+    internal suspend fun release(userId: String) = withContext(NonCancellable) {
+        mutex.withLock {
+            val id = canonicalUserId(userId)
+            val entry = stores.getValue(id)
+            if (--entry.users == 0) {
+                entry.job.cancelAndJoin()
+                stores.remove(id)
+            }
+        }
+    }
+
+    internal suspend fun <T> withStore(userId: String, block: suspend (DataStore<Preferences>) -> T): T {
+        val store = acquire(userId)
+        return try { block(store) } finally { release(userId) }
     }
 }
 

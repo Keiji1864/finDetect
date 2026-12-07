@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
@@ -41,6 +45,8 @@ fun FinSubScreen(
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scrollActions = bottom != null && FinTheme.largeTextLayout &&
+        (WindowInsets.ime.getBottom(LocalDensity.current) > 0 || LocalConfiguration.current.screenHeightDp < 480)
     FinSubScreenFrame(title, onBack, modifier) {
         Column(
             modifier = Modifier
@@ -54,10 +60,12 @@ fun FinSubScreen(
                     bottom = 16.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(FinDimens.blockGap),
-            content = content,
-        )
-        // Главное действие прижато к низу экрана и не уезжает при прокрутке (Figma: Spacer + Button/Primary).
-        if (bottom != null) Column(
+        ) {
+            content()
+            if (scrollActions) bottom?.invoke(this)
+        }
+        // С крупным текстом на низком экране действия прокручиваются вместе с полями.
+        if (bottom != null && !scrollActions) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = FinDimens.screenPadding, end = FinDimens.screenPadding, bottom = FinDimens.screenPadding),
@@ -73,7 +81,8 @@ fun FinScreenHint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.padding(start = 3.dp, bottom = 4.dp),
-        style = FinTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 22.sp),
+        style = if (FinTheme.enhancedReadability) FinTheme.typography.body
+            else FinTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 22.sp),
         color = FinTheme.colors.muted,
     )
 }

@@ -1,5 +1,11 @@
 <resources>
     <string name="registration_send">Получить код</string>
+    <string name="registration_privacy_title">Политика конфиденциальности</string>
+    <string name="registration_privacy_pending">Ознакомление не подтверждено</string>
+    <string name="registration_privacy_acknowledged">Ознакомление подтверждено</string>
+    <string name="registration_privacy_scroll_hint">Прокрутите текст до конца, чтобы продолжить.</string>
+    <string name="registration_privacy_confirm">Подтвердить ознакомление</string>
+    <string name="registration_privacy_placeholder">Здесь будет опубликована политика конфиденциальности FinDetect. Пока это демонстрационный текст для проверки экрана регистрации.\n\nКто обрабатывает данные\nВ этом разделе будут реквизиты оператора персональных данных и контакты для обращений.\n\nКакие данные обрабатываются\nЗдесь будет перечислено, какие данные используются при регистрации и работе в приложении и откуда эти данные поступают.\n\nДля чего используются данные\nЗдесь будут описаны цели и основания обработки для разных функций приложения.\n\nХранение и передача данных\nЗдесь будут указаны сроки хранения, условия удаления и случаи передачи данных получателям.\n\nПрава пользователя\nЭтот раздел объяснит, как запросить сведения о своих данных, исправить их или обратиться с запросом на удаление.\n\nИзменения политики\nЗдесь будут указаны дата вступления политики в силу и порядок уведомления об изменениях.</string>
     <string name="registration_code">Код из письма</string>
     <string name="registration_resend">Отправить код ещё раз</string>
     <string name="registration_sent">Отправили код на</string>
@@ -16,4 +22,5 @@
     <string name="registration_password_composition">Добавьте хотя бы одну букву и одну цифру</string>
     <string name="registration_rule_met">Выполнено</string>
     <string name="registration_rule_pending">Не выполнено</string>
+    <string name="registration_privacy_published_link">Открыть политику на сайте</string>
 </resources>

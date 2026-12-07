@@ -1,5 +1,11 @@
 <resources>
     <string name="registration_send">Send code</string>
+    <string name="registration_privacy_title">Privacy policy</string>
+    <string name="registration_privacy_pending">Acknowledgment pending</string>
+    <string name="registration_privacy_acknowledged">Acknowledgment confirmed</string>
+    <string name="registration_privacy_scroll_hint">Scroll to the end of the text to continue.</string>
+    <string name="registration_privacy_confirm">Confirm acknowledgment</string>
+    <string name="registration_privacy_placeholder">The FinDetect privacy policy will be published here. This placeholder is for previewing the registration screen.\n\nWho handles your data\nThis section will provide the identity of the data controller and contact details for questions.\n\nWhat data is processed\nThis section will describe the data used during sign-up and when you use the app, and where that data comes from.\n\nWhy data is processed\nThis section will explain the purposes and legal bases for processing data across the app.\n\nData retention and sharing\nThis section will describe retention periods, how data is deleted, and when it is shared with recipients.\n\nYour rights\nThis section will explain how to request information about your data, correct it, or ask for its deletion.\n\nChanges to the policy\nThis section will give the effective date and explain how you will hear about changes.</string>
     <string name="registration_code">Email code</string>
     <string name="registration_resend">Send a new code</string>
     <string name="registration_sent">We sent a code to</string>
@@ -16,4 +22,5 @@
     <string name="registration_password_composition">Add at least one letter and one digit</string>
     <string name="registration_rule_met">Met</string>
     <string name="registration_rule_pending">Not met</string>
+    <string name="registration_privacy_published_link">Open the policy on the website</string>
 </resources>

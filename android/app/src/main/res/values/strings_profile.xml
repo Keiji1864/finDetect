@@ -5,6 +5,5 @@
     <string name="profile_storage_error">Не удалось сохранить данные профиля. Повторите попытку.</string>
     <string name="profile_deleting">Удаляем аккаунт…</string>
     <string name="profile_delete_unconfirmed">Не удалось подтвердить удаление аккаунта. Проверьте подключение и повторите попытку.</string>
-    <string name="profile_delete_warning">Все данные аккаунта, включая счета, операции и достижения, будут удалены без возможности восстановления. Несохраненные изменения также будут потеряны.</string>
-    <string name="profile_logout_unsaved">У вас есть несохранённые изменения. При выходе из аккаунта они будут потеряны.</string>
+    <string name="profile_delete_warning">Все данные аккаунта, включая счета, операции и достижения, будут удалены без возможности восстановления.</string>
 </resources>

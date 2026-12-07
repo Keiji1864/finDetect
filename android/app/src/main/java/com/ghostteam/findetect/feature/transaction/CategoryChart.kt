@@ -86,7 +86,7 @@ fun CategoryChart(categories: List<CategoryTotal>, total: BigDecimal, currency: 
 
     FinCard {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= 274.dp && fontScale <= 1.3f) {
+            if (maxWidth >= 274.dp && fontScale <= 1.3f && !FinTheme.enhancedReadability) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -147,13 +147,13 @@ private fun CategoryLegend(slices: List<CategorySlice>, currency: String, modifi
                 horizontalArrangement = Arrangement.spacedBy(FinSpacing.s),
             ) {
                 Box(Modifier.size(10.dp).background(slice.color.fill, FinTheme.shapes.round))
-                // Название категории
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    style = FinTheme.typography.caption,
-                    color = colors.navy,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = FinTheme.typography.caption, color = colors.navy)
+                    if (FinTheme.enhancedReadability) {
+                        Text(formatMoney(group.amount, currency, locale),
+                            style = FinTheme.typography.label, color = colors.navy)
+                    }
+                }
 
                 // Процент
                 Text(

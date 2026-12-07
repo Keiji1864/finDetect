@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ghostteam.findetect.data.session.DevicePreferences
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.navigation.LauncherAction
 import com.ghostteam.findetect.core.navigation.LauncherActionRequest
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var devicePreferences: DevicePreferences
     @Inject lateinit var lock: AppLockManager
     @Inject lateinit var reminders: ReminderNotifications
     private var homeRequest by mutableIntStateOf(0)
@@ -57,7 +60,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            FinDetectTheme {
+            val enhanced by devicePreferences.enhancedReadability.collectAsStateWithLifecycle(initialValue = false)
+            FinDetectTheme(enhancedReadability = enhanced) {
                 SessionNavHost(
                     lock = lock,
                     homeRequest = homeRequest,

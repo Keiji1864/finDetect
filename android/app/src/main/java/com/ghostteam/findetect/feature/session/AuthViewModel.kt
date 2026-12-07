@@ -35,6 +35,7 @@ data class RegistrationForm(
     val email: String = "",
     val password: String = "",
     val confirmation: String = "",
+    val privacyAcknowledged: Boolean = false,
 ) {
     fun errors() = AuthFormValidation.registration(name, email, password, confirmation)
 }
@@ -67,6 +68,11 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
     private val pending = MutableStateFlow<RegistrationChallenge?>(null)
     val registrationChallenge = pending.asStateFlow()
 
+    fun acknowledgeRegistrationPrivacy() {
+        if (state.value.working || state.value.accountCreated) return
+        form.update { it.copy(privacyAcknowledged = true) }
+    }
+
     fun editRegistration(field: AuthField, value: String) {
         if (state.value.working || state.value.accountCreated) return
         when (field) {
@@ -87,6 +93,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
 
     fun continueRegistration() {
         val draft = form.value
+        if (!draft.privacyAcknowledged) return
         when {
             BuildConfig.USE_MOCK_API -> register(draft, requestId = "", code = "")
             pending.value == null -> requestRegistrationCode()
@@ -95,9 +102,10 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
     }
 
     fun requestRegistrationCode() {
+        val draft = form.value
+        if (!draft.privacyAcknowledged) return
         val challenge = pending.value
         if (challenge != null && challenge.resendSeconds > 0) return
-        val draft = form.value
         submit(draft.errors(), registration = false, sendingCode = true) {
             val id = auth.requestRegistrationCode(draft.email.trim())
             pending.value = RegistrationChallenge(id, deadlineAfter(RESEND_DELAY_SECONDS))
@@ -114,9 +122,11 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
     }
 
     fun confirmRegistration() {
+        val draft = form.value
+        if (!draft.privacyAcknowledged) return
         val challenge = pending.value ?: return
         if (challenge.code.length == EMAIL_CODE_LENGTH) {
-            register(form.value, challenge.requestId, challenge.code)
+            register(draft, challenge.requestId, challenge.code)
         }
     }
 
