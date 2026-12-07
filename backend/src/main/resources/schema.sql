@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS xp_events (
 CREATE TABLE IF NOT EXISTS achievements (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   revision bigint NOT NULL,
-  "code" varchar(256) NOT NULL CHECK (code IN ('FIRST_CLUE','STREAK_3','STREAK_7','STREAK_14','STREAK_30','STREAK_100','BACK_IN_ACTION','FRESH_CLUES','WITHIN_LIMIT','REACHED_INCOME','FORECASTER')),
+  "code" varchar(256) NOT NULL,
   "earnedAt" timestamptz NOT NULL,
   "earnedOn" date NOT NULL,
   "isLegacy" boolean NOT NULL,
@@ -157,6 +157,10 @@ CREATE TABLE IF NOT EXISTS achievements (
   "createdAt" timestamptz,
   PRIMARY KEY (user_id, "code")
 );
+
+ALTER TABLE achievements
+  DROP CONSTRAINT IF EXISTS achievements_code_check,
+  ADD CONSTRAINT achievements_code_check CHECK (code IN ('FIRST_CLUE','STREAK_3','STREAK_7','STREAK_14','STREAK_30','STREAK_100','BACK_IN_ACTION','FRESH_CLUES','WITHIN_LIMIT','REACHED_INCOME','FORECASTER','FIRST_ACCOUNT','NO_SPEND_DAY','CUSTOM_CATEGORY'));
 
 CREATE TABLE IF NOT EXISTS personal_settings (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

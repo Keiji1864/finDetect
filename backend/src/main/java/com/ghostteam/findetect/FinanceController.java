@@ -1,5 +1,6 @@
 package com.ghostteam.findetect;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,6 +40,8 @@ public class FinanceController {
             new Table("forecast_days", "id currency day stamp accountIds fromUtc untilUtc limitMinor"),
             new Table("forecast_balances", "id currency stamp localDay targetDay rule accountIds balanceMinor"),
             new Table("personal_settings", "id gameEnabled reminderEnabled reminderHour modifiedAt nextIncomeDate incomeRepeat"));
+    private static final String STARTER_HEADER = "X-FinDetect-Starter-Achievements";
+    private static final String STARTER_CODES = "('FIRST_ACCOUNT','NO_SPEND_DAY','CUSTOM_CATEGORY')";
     private static final Set<String> FLAGS = Set.of("isIncome","isArchived","includeInForecast","hadTransaction",
             "noSpendingConfirmed","counted","isLegacy","gameEnabled","reminderEnabled");
     private static final Set<String> TIMES = Set.of("modifiedAt","createdAt","updatedAt","deletedAt",
@@ -58,7 +61,12 @@ public class FinanceController {
 
     @PostMapping("/sync")
     @Transactional
-    public Changes exchange(@RequestHeader(value="Authorization",required=false) String header, @RequestBody Changes request) {
+    public Changes exchange(
+            @RequestHeader(value="Authorization",required=false) String header,
+            @RequestHeader(value=STARTER_HEADER,required=false) String starterMode,
+            @RequestBody Changes request, HttpServletResponse response) {
+        boolean supportsStarters = "full".equals(starterMode) || "delta".equals(starterMode);
+        if (supportsStarters) response.setHeader(STARTER_HEADER, "1");
         UUID owner = auth.owner(header);
         long current = db.queryForObject("SELECT revision FROM users WHERE id=? FOR UPDATE",Long.class,owner);
         if (request.tables()==null || request.revision()<0 || request.revision()>current ||
@@ -76,9 +84,17 @@ public class FinanceController {
             }
             // Echo every submitted ID, including a stale edit whose stored row kept its revision.
             var ids = rows.stream().map(row -> row.get(table.key())).toList();
+            String starter = switch (table.name()) {
+                case "achievements" -> "code IN " + STARTER_CODES;
+                case "xp_events" -> "reason='ACHIEVEMENT' AND coalesce(\"reasonRef\",'') IN " + STARTER_CODES;
+                default -> null;
+            };
+            String backfill = starter != null && "full".equals(starterMode) ? " OR (" + starter + ")" : "";
+            String compatibility = starter != null && !supportsStarters ? " AND NOT (" + starter + ")" : "";
             List<Map<String,String>> delta = db.query("SELECT "+table.projection()+" FROM "+table.name()+
                     " WHERE user_id=? AND (revision>? OR "+quote(table.key())+
-                    "::text IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))) ORDER BY "+quote(table.key()),
+                    "::text IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))"+backfill+")"+compatibility+
+                    " ORDER BY "+quote(table.key()),
                     (rs,i)->read(table,rs),owner,request.revision(),json.writeValueAsString(ids));
             result.put(table.name(),delta);
         }

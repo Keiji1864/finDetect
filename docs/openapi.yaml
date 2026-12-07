@@ -151,6 +151,16 @@ paths:
         forecast_balances хранит изменения доступного остатка, даты поступления и набора счетов.
         Обе таблицы передают неизменяемые записи с UUID. stamp — миллисекунды Unix для порядка
         наблюдений, accountIds — сериализованный массив идентификаторов счетов.
+      parameters:
+        - name: X-FinDetect-Starter-Achievements
+          in: header
+          required: false
+          description: |
+            Поддержка стартовых достижений и их записей XP. full возвращает и записи до курсора,
+            delta применяет обычный курсор. Без заголовка старый клиент получает только прежние коды.
+          schema:
+            type: string
+            enum: [full, delta]
       requestBody:
         required: true
         content:
@@ -160,6 +170,12 @@ paths:
       responses:
         '200':
           description: Изменения зафиксированы
+          headers:
+            X-FinDetect-Starter-Achievements:
+              description: Сервер поддерживает стартовые достижения
+              schema:
+                type: string
+                enum: ['1']
           content:
             application/json:
               schema:
@@ -2690,8 +2706,7 @@ components:
     AchievementCode:
       type: string
       description: |
-        Код достижения. Стартовый набор из 11 (файл 04). Когда вернётся «расследование
-        недели», список пополнится.
+        Код достижения из каталога Android (файл 04).
         - `FIRST_CLUE`: «Первая улика», первая операция;
         - `STREAK_3`, `STREAK_7`, `STREAK_14`, `STREAK_30`, `STREAK_100`: серии
           («Три дня в деле» и так далее);
@@ -2699,7 +2714,10 @@ components:
         - `FRESH_CLUES`: «Свежие улики», 7 дней подряд все операции внесены в день совершения;
         - `WITHIN_LIMIT`: «В рамках дела», неделя в пределах безопасного лимита (нужен прогноз);
         - `REACHED_INCOME`: «Дотянул до поступления», без ухода в минус (нужен прогноз);
-        - `FORECASTER`: «Прогнозист», задана дата поступления.
+        - `FORECASTER`: «Прогнозист», задана дата поступления;
+        - `FIRST_ACCOUNT`: «Первый счёт», создан счёт;
+        - `NO_SPEND_DAY`: «День без трат», подтверждён день без расходов;
+        - `CUSTOM_CATEGORY`: «Своя категория», создана личная категория.
       enum:
         - FIRST_CLUE
         - STREAK_3
@@ -2712,6 +2730,9 @@ components:
         - WITHIN_LIMIT
         - REACHED_INCOME
         - FORECASTER
+        - FIRST_ACCOUNT
+        - NO_SPEND_DAY
+        - CUSTOM_CATEGORY
 
     Achievement:
       type: object
