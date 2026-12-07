@@ -474,7 +474,14 @@ internal fun AppNavHost(
             }
 
             composable(Destination.SettingsAppearance.route) {
-                AppearanceSettingsScreen(onBack = back)
+                val model: SettingsViewModel = hiltViewModel()
+                val state by model.state.collectAsStateWithLifecycle()
+                AppearanceSettingsScreen(
+                    onBack = back,
+                    onReadabilityChange = model::setEnhancedReadability,
+                    saving = state.saving,
+                    writeError = state.writeError,
+                )
             }
 
             composable(Destination.SettingsCurrency.route) {

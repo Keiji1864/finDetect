@@ -144,11 +144,11 @@ private fun MainHeader(
                 color = FinTheme.colors.navy)
         }
         action?.invoke()
-        IconButton(onClick = { onAnalytics?.invoke() }, enabled = onAnalytics != null, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { onAnalytics?.invoke() }, enabled = onAnalytics != null, modifier = Modifier.size(FinDimens.buttonHeight)) {
             Icon(painterResource(R.drawable.ic_chart), stringResource(R.string.ui_analytics), tint = FinTheme.colors.navy,
                 modifier = Modifier.size(FinDimens.iconSize))
         }
-        IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onSettings, modifier = Modifier.size(FinDimens.buttonHeight)) {
             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.ui_settings), tint = FinTheme.colors.navy,
                 modifier = Modifier.size(FinDimens.iconSize))
         }
@@ -178,6 +178,7 @@ fun DisplayRow(
         title = stringResource(title),
         subtitle = stringResource(subtitle),
         compact = compact,
+        trailingBelow = FinTheme.largeTextLayout,
         onClick = onClick,
         leading = { UiIconTile(icon) },
         trailing = {

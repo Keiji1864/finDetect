@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_settings_appearance">Appearance and language</string>
-    <string name="ui_settings_appearance_hint">Light · English</string>
+    <string name="ui_settings_appearance_hint">%1$s readability · %2$s</string>
     <string name="ui_settings_currency">Currency</string>
     <string name="ui_settings_currency_hint">Russian ruble</string>
     <string name="ui_settings_security">Security</string>
@@ -10,15 +10,15 @@
     <string name="ui_settings_reminders_hint">Daily at 20:00</string>
     <string name="ui_settings_gamification">Game features</string>
     <string name="ui_settings_gamification_hint">Streaks and achievements</string>
-    <string name="ui_theme">Theme</string>
+    <string name="readability_title">Readability</string>
     <string name="ui_language">Language</string>
-    <string name="ui_theme_light">Light</string>
-    <string name="ui_theme_dark">Dark</string>
-    <string name="ui_theme_system">System</string>
+    <string name="readability_standard">Standard</string>
+    <string name="readability_enhanced">Enhanced</string>
+    <string name="ui_navigate_back">Back</string>
     <string name="ui_language_ru">Русский</string>
     <string name="ui_language_en">English</string>
     <string name="ui_preview">Preview</string>
-    <string name="ui_preview_hint">Light background, navy text and yellow accents</string>
+    <string name="ui_preview_hint">Text size and contrast in a transaction</string>
     <string name="ui_currency_title">Display currency</string>
     <string name="ui_currency_rub">RUB</string>
     <string name="ui_currency_rub_name">Russian ruble</string>

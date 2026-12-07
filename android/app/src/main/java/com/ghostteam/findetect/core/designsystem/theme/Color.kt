@@ -45,4 +45,11 @@ val LightFinColors = FinColors(
     scrim = Color(0x661E2E47), // 0x66 = 40% альфа
 )
 
+internal val ReadableFinColors = LightFinColors.copy(
+    muted = Color(0xFF49566A),
+    slate = Color(0xFF69788C),
+    green = Color(0xFF106044),
+    red = Color(0xFFA42B31),
+)
+
 val LocalFinColors = staticCompositionLocalOf { LightFinColors }

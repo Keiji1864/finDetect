@@ -54,6 +54,17 @@ data class FinTypography(
     val axis: TextStyle = style(FontWeight.Normal, 11.sp, 14.sp),       // подписи осей графика
 )
 
+internal val ReadableFinTypography = FinTypography(
+    body = style(FontWeight.Normal, 18.sp, 26.sp),
+    label = style(FontWeight.Medium, 17.sp, 24.sp),
+    caption = style(FontWeight.Normal, 15.sp, 21.sp),
+    captionMedium = style(FontWeight.Medium, 15.sp, 21.sp),
+    sectionTitle = style(FontWeight.SemiBold, 18.sp, 25.sp),
+    chip = style(FontWeight.Medium, 16.sp, 22.sp),
+    axis = style(FontWeight.Medium, 14.sp, 20.sp),
+    pinDigit = style(FontWeight.Medium, 24.sp, 30.sp),
+)
+
 val LocalFinTypography = staticCompositionLocalOf { FinTypography() }
 
 /** Маппинг на Material Typography, чтобы стандартные компоненты Material3 не выбивались из шрифта. */

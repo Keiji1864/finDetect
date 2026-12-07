@@ -151,7 +151,6 @@ fun ProfileScreen(
     }
     if (confirmLogout) FinAlertDialog(
         title = stringResource(R.string.session_logout_title),
-        text = stringResource(R.string.profile_logout_unsaved),
         dismissText = stringResource(R.string.session_stay),
         confirmText = stringResource(R.string.ui_sign_out),
         onDismiss = { confirmLogout = false },

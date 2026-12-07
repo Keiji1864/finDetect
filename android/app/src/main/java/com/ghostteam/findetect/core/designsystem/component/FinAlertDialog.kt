@@ -1,11 +1,12 @@
 package com.ghostteam.findetect.core.designsystem.component
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
@@ -33,11 +36,11 @@ import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 
 private val AlertShape = RoundedCornerShape(28.dp)
 
-/** Диалог подтверждения из Figma (AlertDialog, 364 dp): заголовок, текст и два текстовых действия справа. */
+/** Диалог подтверждения из Figma (AlertDialog, 364 dp) с необязательным пояснением и двумя действиями. */
 @Composable
 internal fun FinAlertDialog(
     title: String,
-    text: String,
+    text: String? = null,
     dismissText: String,
     confirmText: String,
     onDismiss: () -> Unit,
@@ -64,9 +67,10 @@ internal fun FinAlertDialog(
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.l),
             ) {
                 Text(title, Modifier.semantics { heading() }, style = type.heading, color = colors.navy)
-                Text(text, style = type.body, color = colors.navy)
-                Row(
+                if (text != null) Text(text, style = type.body, color = colors.navy)
+                FlowRow(
                     Modifier.fillMaxWidth().padding(top = FinSpacing.s),
+                    maxItemsInEachRow = if (FinTheme.largeTextLayout) 1 else Int.MAX_VALUE,
                     horizontalArrangement = Arrangement.spacedBy(FinSpacing.s, Alignment.End),
                 ) {
                     AlertAction(dismissText, onDismiss, enabled, colors.navy)
@@ -90,10 +94,16 @@ private fun AlertAction(text: String, onClick: () -> Unit, enabled: Boolean, col
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 400)
+@Preview(showBackground = true, widthDp = 360, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FinAlertDialogPreview() {
     FinDetectTheme {
-        FinAlertDialog("Выйти из аккаунта?", "У вас есть несохранённые изменения. При выходе из аккаунта они будут потеряны.",
-            "Остаться", "Выйти из аккаунта", {}, {})
+        FinAlertDialog(
+            title = stringResource(R.string.session_logout_title),
+            dismissText = stringResource(R.string.session_stay),
+            confirmText = stringResource(R.string.ui_sign_out),
+            onDismiss = {},
+            onConfirm = {},
+        )
     }
 }

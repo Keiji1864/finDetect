@@ -2,6 +2,8 @@ package com.ghostteam.findetect.core.designsystem.component
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -105,7 +107,7 @@ internal fun FinCalendar(
 @Composable
 private fun CalendarArrow(@StringRes label: Int, forward: Boolean = false, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(40.dp).clip(FinTheme.shapes.r12).clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier.size(FinDimens.buttonHeight).clip(FinTheme.shapes.r12).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -148,7 +150,7 @@ private fun CalendarMonthChip(
             color = colors.navy,
         )
         Box(
-            modifier = Modifier.size(FinDimens.smallTile).then(
+            modifier = Modifier.size(if (FinTheme.largeTextLayout) FinDimens.buttonHeight else FinDimens.smallTile).then(
                 if (onSelectWholeMonth != null) Modifier.clickable(role = Role.Button, onClick = onBrowse) else Modifier
             ),
             contentAlignment = Alignment.Center,
@@ -171,13 +173,31 @@ private fun CalendarDays(
     locale: Locale,
     onSelectDay: (LocalDate) -> Unit,
 ) {
-    val colors = FinTheme.colors
-    val typography = FinTheme.typography
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val grid = if (FinTheme.largeTextLayout) {
+            val minWidth = FinDimens.buttonHeight * 7 + FinSpacing.xs * 6
+            Modifier.horizontalScroll(rememberScrollState()).width(maxOf(maxWidth, minWidth))
+        } else Modifier.fillMaxWidth()
+        CalendarDayGrid(grid, month, start, end, locale, onSelectDay)
+    }
+}
+
+@Composable
+private fun CalendarDayGrid(
+    modifier: Modifier,
+    month: Period,
+    start: LocalDate?,
+    end: LocalDate?,
+    locale: Locale,
+    onSelectDay: (LocalDate) -> Unit,
+) {
     val weekdays = DateFormatSymbols(locale).shortWeekdays
     val offset = month.start.dayOfWeek.ordinal
     val days = month.end.dayOfMonth
     val weeks = (offset + days + 6) / 7
-    Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+    val colors = FinTheme.colors
+    val typography = FinTheme.typography
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
             repeat(7) {
                 val weekday = if (it == 6) Calendar.SUNDAY else Calendar.MONDAY + it
@@ -274,7 +294,7 @@ private fun CalendarCell(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier = modifier.heightIn(min = 38.dp).clip(FinTheme.shapes.r12).background(background)
+        modifier = modifier.heightIn(min = if (FinTheme.largeTextLayout) FinDimens.buttonHeight else 38.dp).clip(FinTheme.shapes.r12).background(background)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { selected = active; contentDescription = description }
             .padding(vertical = FinSpacing.xs),

@@ -144,7 +144,7 @@ private fun AnalyticsScreen(
                         else -> bucket.start.formatMonth(locale)
                     }
                     val change = if (year) timeline.yearChange(i) else null
-                    FinRow(title = title, subtitle = when {
+                    FinRow(title = title, trailingBelow = FinTheme.largeTextLayout, subtitle = when {
                         change != null -> stringResource(R.string.analytics_year_change, bucket.start.year - 1,
                             (if (change.signum() > 0) "+" else "") + change.formatAmount(locale))
                         bucket.start > timeline.today -> stringResource(R.string.analytics_month_future)

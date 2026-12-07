@@ -46,6 +46,7 @@ fun FinIconTile(
  * Операция расхода: trailing = Text("− 980 ₽"). Доход: зелёный. Счёт: справа баланс.
  * onClick = null делает строку некликабельной (так на "Последних операциях" на Главном).
  * inSheet = true даёт фон paper вместо белого (строки внутри шторки).
+ * [trailingBelow] размещает значение под подписью для крупных денежных сумм.
  */
 @Composable
 fun FinRow(
@@ -59,6 +60,7 @@ fun FinRow(
     inSheet: Boolean = false,
     containerColor: Color? = null,
     titleColor: Color = FinTheme.colors.navy,
+    trailingBelow: Boolean = false,
 ) {
     val c = FinTheme.colors
     val shape = FinTheme.shapes.r12
@@ -92,8 +94,9 @@ fun FinRow(
                     color = c.muted,
                 )
             }
+            if (trailingBelow && trailing != null) trailing()
         }
-        if (trailing != null) {
+        if (!trailingBelow && trailing != null) {
             Box(Modifier.layout { measurable, constraints ->
                 // Reserve space for the title when a large amount or value wraps.
                 val trailingConstraints = if (constraints.hasBoundedWidth) {

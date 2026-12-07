@@ -99,7 +99,7 @@ fun FinTopBar(
     ) {
         if (onBack != null) {
             Box(
-                modifier = Modifier.size(40.dp).clickable(
+                modifier = Modifier.size(FinDimens.buttonHeight).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = if (highlightBack) LocalIndication.current else null,
                     role = Role.Button,
@@ -109,7 +109,7 @@ fun FinTopBar(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_back),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.ui_navigate_back),
                     tint = FinTheme.colors.navy,
                     modifier = Modifier.size(FinDimens.iconSize),
                 )
@@ -145,14 +145,13 @@ fun FinTopBarIcon(
     onClick: () -> Unit,
     contentDescription: String?,
 ) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = contentDescription,
-        tint = FinTheme.colors.navy,
-        modifier = Modifier
-            .size(FinDimens.iconSize)
-            .clickable(onClick = onClick),
-    )
+    Box(
+        modifier = Modifier.size(FinDimens.buttonHeight).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(iconRes), contentDescription, tint = FinTheme.colors.navy,
+            modifier = Modifier.size(FinDimens.iconSize))
+    }
 }
 
 /** Вкладка с ресурсной иконкой или стандартным вектором Material. */
@@ -191,7 +190,8 @@ fun FinBottomBar(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = { onSelect(tab) },
-                        ),
+                        )
+                        .heightIn(min = FinDimens.buttonHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {

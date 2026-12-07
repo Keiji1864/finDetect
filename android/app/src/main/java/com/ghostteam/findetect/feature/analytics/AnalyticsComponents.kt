@@ -81,7 +81,7 @@ internal fun IncomePeriodNote(request: AnalyticsRequest) {
 @Composable
 internal fun AnalyticsCategoryRow(total: CategoryTotal, currency: String, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    FinRow(title = total.category.localizedName(),
+    FinRow(title = total.category.localizedName(), trailingBelow = FinTheme.largeTextLayout,
         leading = {
             FinIconTile { Icon(painterResource(financeIcon(total.category.iconId).drawableResource), null,
                 tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp)) }

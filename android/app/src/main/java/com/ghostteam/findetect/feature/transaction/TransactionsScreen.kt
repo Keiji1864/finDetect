@@ -179,6 +179,7 @@ fun TransactionRow(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     FinRow(title = details.category.localizedName(), subtitle = subtitle, compact = compact, onClick = onClick,
+        trailingBelow = FinTheme.largeTextLayout,
         leading = {
             FinIconTile { Icon(painterResource(financeIcon(details.category.iconId).drawableResource), null,
                 tint = FinTheme.colors.navy, modifier = Modifier.size(24.dp)) }

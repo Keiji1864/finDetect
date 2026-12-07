@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalDate
 import com.ghostteam.findetect.core.designsystem.component.FinRow
 import com.ghostteam.findetect.core.designsystem.component.FinSubScreen
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
+import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.feature.prototype.UiIconTile
 import com.ghostteam.findetect.domain.model.AppCurrency
 import com.ghostteam.findetect.domain.model.AppSettings
@@ -55,7 +56,10 @@ private fun SettingsContent(
     val loading = stringResource(R.string.finance_loading)
     FinSubScreen(title = stringResource(R.string.ui_settings), onBack = onBack) {
         SettingsStatus(state, onRetry)
-        SettingsRow(R.string.ui_settings_appearance, stringResource(R.string.ui_settings_appearance_hint), R.drawable.ic_settings, onOpenAppearance)
+        val readability = if (FinTheme.enhancedReadability) R.string.readability_enhanced else R.string.readability_standard
+        val language = if (LocalConfiguration.current.locales[0].language == "en") R.string.ui_language_en else R.string.ui_language_ru
+        SettingsRow(R.string.ui_settings_appearance, stringResource(R.string.ui_settings_appearance_hint,
+            stringResource(readability), stringResource(language)), R.drawable.ic_settings, onOpenAppearance)
         SettingsRow(R.string.ui_settings_currency, settings?.let { stringResource(currencyName(it.currency)) } ?: loading, R.drawable.ic_cash, onOpenCurrency)
         SettingsRow(R.string.category_settings_title, stringResource(R.string.category_settings_hint), R.drawable.ic_basket, onOpenCategories)
         val schedule = settings?.incomeSchedule

@@ -137,6 +137,7 @@ fun FinSelectField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
+    enabled: Boolean = true,
 ) {
     val c = FinTheme.colors
     FieldContainer(
@@ -145,7 +146,7 @@ fun FinSelectField(
         borderWidth = FinDimens.borderWidth,
         modifier = modifier
             .clip(FinTheme.shapes.r12)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
     ) {
         if (value.isEmpty()) {
             Text(placeholder, style = FinTheme.typography.body, color = c.muted)

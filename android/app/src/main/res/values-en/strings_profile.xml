@@ -5,6 +5,5 @@
     <string name="profile_storage_error">Could not save your profile. Try again.</string>
     <string name="profile_deleting">Deleting account…</string>
     <string name="profile_delete_unconfirmed">Could not confirm account deletion. Check your connection and try again.</string>
-    <string name="profile_delete_warning">All account data, including accounts, transactions and achievements, will be permanently deleted and cannot be restored. Unsynced changes will also be lost.</string>
-    <string name="profile_logout_unsaved">You have unsaved changes. They will be lost if you sign out.</string>
+    <string name="profile_delete_warning">All account data, including accounts, transactions and achievements, will be permanently deleted and cannot be restored.</string>
 </resources>
