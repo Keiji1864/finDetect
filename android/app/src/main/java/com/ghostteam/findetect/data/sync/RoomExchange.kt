@@ -1,7 +1,9 @@
 package com.ghostteam.findetect.data.sync
 
 import androidx.room.withTransaction
-import androidx.sqlite.db.SupportSQLiteDatabase
+import android.database.Cursor
+import android.util.Base64
+import java.security.MessageDigest
 import com.ghostteam.findetect.data.local.AppDatabase
 import com.ghostteam.findetect.data.repository.ForecastHistory
 import com.ghostteam.findetect.data.session.UserAccessGate
@@ -20,17 +22,17 @@ internal data class Changes(val revision: Long, val tables: Map<String, List<Wir
 
 private data class Table(val name: String, val fields: String, val hasStatus: Boolean) {
     val columns = fields.split(" ")
+    val columnSet = columns.toSet()
     val key = columns.first()
     val projection = columns.joinToString { "`$it`" }
     fun id(row: WireRow) = row.getValue(key)!!
-    fun signature(row: WireRow): String {
+    fun signature(row: WireRow, digest: MessageDigest): String {
         val bytes = Json.encodeToString(columns.map { row[it] }).toByteArray()
-        return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes),
-            android.util.Base64.NO_WRAP)
+        return Base64.encodeToString(digest.digest(bytes), Base64.NO_WRAP)
     }
 }
 
-private data class Batch(val request: Changes, val observed: Map<String, Map<String, WireRow>>)
+private data class Batch(val request: Changes, val observed: Map<String, Map<String, String>>)
 
 /** Per-login state. A network round trip never holds a Room transaction or the session gate. */
 internal class RoomExchange(private val room: AppDatabase, private val gate: UserAccessGate, private val history: ForecastHistory) {
@@ -64,18 +66,21 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         check(!hasPlanEdits || !serverSupportsPlans || PLAN_TABLE in request.tables)
         require(response.revision >= batch.request.revision)
         gate.use { room.withTransaction {
+            val digest = MessageDigest.getInstance("SHA-256")
             for (table in tables) {
                 if (table.name == PLAN_TABLE && !serverSupportsPlans) continue
                 val incoming = response.tables.getValue(table.name)
                 val before = batch.observed.getValue(table.name)
                 for (row in incoming) {
-                    require(row.keys == table.columns.toSet())
+                    require(row.keys == table.columnSet)
                     val id = table.id(row)
-                    val current = readRows(db,table,id).firstOrNull()
+                    val current = db.query("SELECT ${table.projection} FROM ${table.name} WHERE `${table.key}`=?", arrayOf(id)).use {
+                        if (it.moveToFirst()) readRow(it, table) else null
+                    }
                     // Preserve an edit committed while the request was in flight.
-                    if (current == before[id] && (current != row || table.hasStatus)) applyRow(table,row,current != null)
+                    if (current?.let { table.signature(it, digest) } == before[id] && (current != row || table.hasStatus)) applyRow(table,row,current != null)
                     db.execSQL("INSERT OR REPLACE INTO sync_shadow (section,recordId,content) VALUES(?,?,?)",
-                        arrayOf(table.name,id,table.signature(row)))
+                        arrayOf(table.name,id,table.signature(row, digest)))
                 }
             }
             history.checkpoint()
@@ -92,25 +97,33 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         val held = db.query("SELECT EXISTS(SELECT 1 FROM account_deletions) OR EXISTS(SELECT 1 FROM transaction_deletions)")
             .use { it.moveToFirst(); it.getInt(0) != 0 }
         if (held) return null
-        val shadows = mutableMapOf<Pair<String,String>,String>()
-        db.query("SELECT section,recordId,content FROM sync_shadow").use { cursor ->
-            while (cursor.moveToNext()) shadows[cursor.getString(0) to cursor.getString(1)] = cursor.getString(2)
+        val revision = db.query("SELECT content FROM sync_shadow WHERE section='cursor' AND recordId=''").use {
+            if (it.moveToFirst()) it.getString(0).toLong() else 0L
         }
-        val observed = tables.associate { t -> t.name to readRows(db,t).associateBy(t::id) }
-        val dirty = tables.associate { t -> t.name to observed.getValue(t.name).values.filter {
-            shadows[t.name to t.id(it)] != t.signature(it)
-        } }
-        return Batch(Changes(shadows["cursor" to ""]?.toLong() ?: 0,dirty),observed)
+        val observed = mutableMapOf<String, Map<String, String>>()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val dirty = tables.associate { table ->
+            val signatures = mutableMapOf<String, String>()
+            val changed = mutableListOf<WireRow>()
+            val projection = table.columns.joinToString { "r.`$it`" }
+            db.query("""SELECT $projection, s.content FROM ${table.name} r
+                LEFT JOIN sync_shadow s ON s.section=? AND s.recordId=CAST(r.`${table.key}` AS TEXT)""",
+                arrayOf(table.name)).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val row = readRow(cursor, table)
+                    val signature = table.signature(row, digest)
+                    signatures[table.id(row)] = signature
+                    if (signature != cursor.getString(table.columns.size)) changed.add(row)
+                }
+            }
+            observed[table.name] = signatures
+            table.name to changed
+        }
+        return Batch(Changes(revision, dirty), observed)
     }
 
-    private fun readRows(db: SupportSQLiteDatabase,t: Table,id: String? = null): List<WireRow> {
-        val sql = "SELECT ${t.projection} FROM ${t.name}"
-        val cursor = if (id==null) db.query(sql) else db.query("$sql WHERE `${t.key}`=?", arrayOf(id))
-        return cursor.use { rows -> buildList {
-            while (rows.moveToNext()) add(t.columns.mapIndexed { index,c ->
-                c to if (rows.isNull(index)) null else rows.getString(index)
-            }.toMap())
-        } }
+    private fun readRow(cursor: Cursor, table: Table): WireRow = buildMap {
+        table.columns.forEachIndexed { index, column -> put(column, cursor.getString(index)) }
     }
 
     private fun applyRow(t: Table,row: WireRow,exists: Boolean) {
