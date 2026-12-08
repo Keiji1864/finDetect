@@ -9,7 +9,9 @@
     <string name="session_expired">Your session has ended. Sign in again to continue.</string>
     <string name="session_sign_in_again">Sign in again</string>
     <string name="session_logout_title">Sign out?</string>
-    <string name="session_logout_pending">Some changes have not reached the server. Signing out will delete this account’s local data and those changes will be lost.</string>
+    <string name="session_logout_pending">You have unsaved changes. They will be lost if you sign out.</string>
+    <string name="session_logout_confirm_title">Sign out</string>
+    <string name="session_logout_confirm_text">Are you sure you want to sign out of your account?</string>
     <string name="session_stay">Stay signed in</string>
     <string name="session_action_error">Could not save changes. Try again.</string>
 </resources>

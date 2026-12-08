@@ -21,6 +21,7 @@ import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.domain.model.SessionState
 import com.ghostteam.findetect.domain.model.OnboardingStep
+import com.ghostteam.findetect.feature.session.LogoutPrompt
 import com.ghostteam.findetect.feature.session.UserSessionViewModel
 import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.feature.accounts.AccountsRoute
@@ -137,8 +138,8 @@ internal fun AppNavHost(
     // Keep an existing draft while opening another form from the launcher.
     val readyLauncherRequest = launcherRequest?.takeIf {
         session.onboarding == OnboardingStep.DONE && currentRoute != null &&
-            (sheetMode == null || sheetMode == launcherTransactionMode?.name) && editingTransactionId == null &&
-            !sessionUi.confirmLogout
+                (sheetMode == null || sheetMode == launcherTransactionMode?.name) && editingTransactionId == null &&
+                sessionUi.logoutPrompt == null
     }
     LaunchedEffect(readyLauncherRequest, currentRoute, sheetMode) {
         val request = readyLauncherRequest ?: return@LaunchedEffect
@@ -438,7 +439,7 @@ internal fun AppNavHost(
                     gameElementsEnabled = settings.settings?.gameElementsEnabled == true,
                     onBack = back,
                     onLogout = {
-                        sessionModel.logout()
+                        sessionModel.requestLogout()
                     },
                     logoutWorking = sessionUi.working,
                 )
@@ -529,14 +530,15 @@ internal fun AppNavHost(
         }
     }
 
-    if (sessionUi.confirmLogout) {
+    sessionUi.logoutPrompt?.let { prompt ->
+        val unsynced = prompt == LogoutPrompt.UNSYNCED
         FinAlertDialog(
-            title = stringResource(R.string.session_logout_title),
-            text = stringResource(R.string.session_logout_pending),
+            title = stringResource(if (unsynced) R.string.session_logout_title else R.string.session_logout_confirm_title),
+            text = stringResource(if (unsynced) R.string.session_logout_pending else R.string.session_logout_confirm_text),
             dismissText = stringResource(R.string.session_stay),
             confirmText = stringResource(R.string.ui_sign_out),
             onDismiss = sessionModel::dismissLogout,
-            onConfirm = { sessionModel.logout(confirmed = true) },
+            onConfirm = { sessionModel.logout(confirmed = unsynced) },
         )
     }
 }

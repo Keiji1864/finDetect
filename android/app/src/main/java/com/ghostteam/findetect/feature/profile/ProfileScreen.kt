@@ -37,10 +37,6 @@ import com.ghostteam.findetect.domain.usecase.CalculateXpProgressUseCase
 import com.ghostteam.findetect.feature.gamification.XpProgressUiState
 import com.ghostteam.findetect.feature.gamification.titleRes
 import com.ghostteam.findetect.core.designsystem.component.FinAlertDialog
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 
 /**
  * Профиль (Figma «Профиль»): аватар с кольцом опыта и значком уровня, имя, уровень и почта, поля,
@@ -70,7 +66,6 @@ fun ProfileScreen(
     val busy = working || state.busy
     val focus = LocalFocusManager.current
     val save: () -> Unit = { if (state.canSave && !working) { focus.clearFocus(); onSaveName() } }
-    var confirmLogout by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = busy) {}
 
     FinSubScreen(title = stringResource(R.string.ui_profile_title), onBack = { if (!busy) onBack() }) {
@@ -133,7 +128,7 @@ fun ProfileScreen(
         )
         FinButton(
             text = stringResource(R.string.ui_sign_out),
-            onClick = { focus.clearFocus(); confirmLogout = true },
+            onClick = { focus.clearFocus(); onLogout() },
             loading = working,
             enabled = !busy,
             style = FinButtonStyle.Secondary,
@@ -149,13 +144,6 @@ fun ProfileScreen(
             color = FinTheme.colors.red,
         )
     }
-    if (confirmLogout) FinAlertDialog(
-        title = stringResource(R.string.session_logout_title),
-        dismissText = stringResource(R.string.session_stay),
-        confirmText = stringResource(R.string.ui_sign_out),
-        onDismiss = { confirmLogout = false },
-        onConfirm = { confirmLogout = false; onLogout() },
-    )
     if (state.confirmDelete) FinAlertDialog(
         title = stringResource(R.string.ui_delete_account),
         text = stringResource(R.string.profile_delete_warning),
