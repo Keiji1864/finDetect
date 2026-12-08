@@ -14,12 +14,15 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-data class UserSessionUiState(val working: Boolean = false, val confirmLogout: Boolean = false, val error: Boolean = false)
+/** Which sign-out dialog is open: the plain confirmation, or the warning that unsent changes will be lost. */
+enum class LogoutPrompt { CONFIRM, UNSYNCED }
+
+data class UserSessionUiState(val working: Boolean = false, val logoutPrompt: LogoutPrompt? = null, val error: Boolean = false)
 
 /** Actions from an obsolete navigation owner cannot act on a later login. */
 @HiltViewModel
 class UserSessionViewModel @Inject constructor(private val auth: AuthRepository, private val owner: SessionIdentity,
-    private val scope: com.ghostteam.findetect.data.session.UserDataScope) : ViewModel() {
+                                               private val scope: com.ghostteam.findetect.data.session.UserDataScope) : ViewModel() {
     private val mutableState = MutableStateFlow(UserSessionUiState())
     val syncFailed = scope.syncFailed
     val state = mutableState.asStateFlow()
@@ -55,9 +58,16 @@ class UserSessionViewModel @Inject constructor(private val auth: AuthRepository,
         if (current()) onSaved()
     }
     fun reauthenticate() = run { auth.requireReauthentication() }
+    /** Opens exactly one dialog: the warning if some data is still unsynced, the plain confirmation otherwise. */
+    fun requestLogout() = run {
+        val prompt = if (auth.hasUnsyncedChanges()) LogoutPrompt.UNSYNCED else LogoutPrompt.CONFIRM
+        if (current()) mutableState.value = UserSessionUiState(logoutPrompt = prompt)
+    }
     fun logout(confirmed: Boolean = false) = run {
         val result = auth.logout(confirmed)
-        if (current()) mutableState.value = UserSessionUiState(confirmLogout = result == LogoutResult.NEEDS_CONFIRMATION)
+        // Only reachable if something new became unsynced while the plain dialog was open.
+        if (current()) mutableState.value = UserSessionUiState(
+            logoutPrompt = if (result == LogoutResult.NEEDS_CONFIRMATION) LogoutPrompt.UNSYNCED else null)
     }
     fun dismissLogout() { mutableState.value = UserSessionUiState() }
 

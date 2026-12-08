@@ -195,7 +195,7 @@ class SessionManager @Inject constructor(
         users.publish(scope)
         val step = when {
             fromLogin && previousStep == OnboardingStep.DONE &&
-                scope.pin.status.value == PinStatus.DISABLED -> OnboardingStep.PIN_OFFER
+                    scope.pin.status.value == PinStatus.DISABLED -> OnboardingStep.PIN_OFFER
             else -> previousStep
         }
         users.saveOnboarding(user.id, step)
@@ -423,7 +423,7 @@ class SessionManager @Inject constructor(
     }
 
     private suspend fun expireLocked(resetPin: Boolean,
-        reason: ReauthenticationReason = ReauthenticationReason.SESSION_EXPIRED) = withContext(NonCancellable) {
+                                     reason: ReauthenticationReason = ReauthenticationReason.SESSION_EXPIRED) = withContext(NonCancellable) {
         val previous = record ?: return@withContext
         ++generation
         val next = StoredSession(mode = "reauth", user = previous.user, sessionId = previous.sessionId,
@@ -462,6 +462,23 @@ class SessionManager @Inject constructor(
                 catch (_: Exception) { /* Local logout has already completed. */ }
             }
             LogoutResult.DONE
+        }
+    }
+
+    override suspend fun hasUnsyncedChanges(): Boolean {
+        val scope = users.current.value ?: return false
+        val remote = !com.ghostteam.findetect.BuildConfig.USE_MOCK_API
+        if (remote) {
+            try {
+                val api = finance.get()
+                scope.exchange.exchange({ api.exchange(it, scope.identity) }, api.paged(scope.identity))
+            }
+            catch (error: CancellationException) { throw error }
+            catch (_: Exception) { /* Whatever could not be sent is reported as unsynced below. */ }
+        }
+        return onSession {
+            if (!isCurrent(scope.identity)) return@onSession false
+            if (remote) scope.exchange.pending() else scope.hasPendingChanges()
         }
     }
 

@@ -13,7 +13,8 @@ interface AuthRepository {
     suspend fun register(name: String, email: String, password: String, requestId: String, code: String)
     suspend fun advanceOnboarding(step: OnboardingStep)
     suspend fun logout(discardPendingChanges: Boolean = false): LogoutResult
+    /** Tries to send local changes to the server first; true if some of them are still unsent. */
+    suspend fun hasUnsyncedChanges(): Boolean
     suspend fun requireReauthentication()
     suspend fun refreshUser()
 }
-
