@@ -43,6 +43,7 @@ internal fun SessionNavHost(
     viewModel: SessionViewModel = hiltViewModel(),
 ) {
     val session by viewModel.state.collectAsStateWithLifecycle()
+    val access by lock.state.collectAsStateWithLifecycle()
     val root = rememberNavController()
     val destination = when (val current = session) {
         is SessionState.Active -> "user/${current.identity.sessionId}"
@@ -81,9 +82,7 @@ internal fun SessionNavHost(
                 } else SessionLoading()
             }
             composable("user/{sessionId}") { entry ->
-                val active = (session as? SessionState.Active)?.takeIf {
-                    it.identity == (viewModel.state.value as? SessionState.Active)?.identity
-                }
+                val active = (session as? SessionState.Active)?.takeIf { viewModel.isCurrentSession(it.identity) }
                 if (active != null && entry.arguments?.getString("sessionId") == active.identity.sessionId) {
                     val userModel: UserSessionViewModel = hiltViewModel(entry)
                     AppLockHost(lock, active.identity.sessionId, onExit, userModel::reauthenticate) {
@@ -91,7 +90,6 @@ internal fun SessionNavHost(
                             // The onboarding PIN offer is a separate dialog window.
                             Box(Modifier.fillMaxSize().background(FinTheme.colors.paper))
                         } else {
-                            val access = lock.state.value
                             val request = currentLauncherRequest?.takeIf {
                                 it.sessionId == active.identity.sessionId && access.sessionId == it.sessionId &&
                                     access.lock == AppLockState.UNLOCKED
@@ -122,7 +120,6 @@ internal fun SessionNavHost(
         if (showStartupSplash) {
             val entry by root.currentBackStackEntryAsState()
             val entryState = entry?.lifecycle?.currentStateFlow?.collectAsStateWithLifecycle()?.value
-            val access by lock.state.collectAsStateWithLifecycle()
             val nextScreenReady = !restoringSession && entryState == Lifecycle.State.RESUMED &&
                 if (activeSessionId == null) {
                     entry?.destination?.route == "auth"
@@ -212,7 +209,7 @@ private fun AuthNavHost(session: SessionState, onRetry: () -> Unit) {
                 state = state,
                 onEdit = model::editRegistration,
                 onOpenLogin = { openLoginAfterRegistration(it, state.accountCreated) },
-                onAcknowledgePrivacy = model::acknowledgeRegistrationPrivacy,
+                onConsentChange = model::setRegistrationConsent,
             )
         }
         composable(Destination.ConfirmEmail.route) { entry ->

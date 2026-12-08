@@ -2,5 +2,6 @@
 <resources>
     <string name="app_name">FinDetect</string>
     <string name="privacy_policy">Privacy policy</string>
-    <string name="privacy_link_error">Could not open the link</string>
+    <string name="document_link_error">Could not open the link</string>
+    <string name="document_link_unavailable">This document has not been published yet</string>
 </resources>

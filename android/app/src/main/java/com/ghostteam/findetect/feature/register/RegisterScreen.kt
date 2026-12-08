@@ -13,10 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -58,7 +54,7 @@ fun RegisterScreen(
     state: AuthUiState = AuthUiState(),
     onEdit: (AuthField, String) -> Unit = { _, _ -> },
     onOpenLogin: (String) -> Unit = {},
-    onAcknowledgePrivacy: () -> Unit = {},
+    onConsentChange: (Boolean) -> Unit = {},
 ) {
     val password = form.password
     val passwordError = state.fieldErrors[AuthField.PASSWORD]
@@ -72,8 +68,7 @@ fun RegisterScreen(
     val editable = !working && !state.accountCreated
     val feedback = authFormMessage(state)
     val focus = LocalFocusManager.current
-    val canSubmit = form.privacyAcknowledged && !state.submissionBlocked
-    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
+    val canSubmit = form.personalDataConsentGranted && !state.submissionBlocked
     val submit: () -> Unit = {
         if (canSubmit) {
             focus.clearFocus()
@@ -87,19 +82,23 @@ fun RegisterScreen(
         onBack = { if (!working) onBack() },
         bottom = {
             if (!state.accountCreated) {
-                RegistrationPrivacyLink(acknowledged = form.privacyAcknowledged, enabled = editable) {
-                    focus.clearFocus()
-                    showPrivacyPolicy = true
+                if (BuildConfig.USE_MOCK_API) RegistrationTermsNotice(enabled = editable)
+                Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+                    RegistrationConsent(
+                        checked = form.personalDataConsentGranted,
+                        onCheckedChange = onConsentChange,
+                        enabled = editable,
+                    )
+                    FinButton(
+                        text = stringResource(
+                            if (BuildConfig.USE_MOCK_API) R.string.ui_register_submit
+                            else R.string.registration_send,
+                        ),
+                        onClick = submit,
+                        loading = working,
+                        enabled = canSubmit,
+                    )
                 }
-                FinButton(
-                    text = stringResource(
-                        if (BuildConfig.USE_MOCK_API) R.string.ui_register_submit
-                        else R.string.registration_send,
-                    ),
-                    onClick = submit,
-                    loading = working,
-                    enabled = canSubmit,
-                )
             }
             if (state.offerLogin) FinButton(
                 stringResource(R.string.auth_go_to_login), { onOpenLogin(form.email.trim()) },
@@ -139,31 +138,23 @@ fun RegisterScreen(
             PasswordRule(stringResource(R.string.registration_password_letter), PasswordValidation.hasLetter(password))
             PasswordRule(stringResource(R.string.registration_password_digit), PasswordValidation.hasDigit(password))
         }
-        FinPasswordField(
-            label = stringResource(R.string.ui_register_repeat_label),
-            value = form.confirmation,
-            onValueChange = { onEdit(AuthField.CONFIRMATION, it) },
-            enabled = editable,
-            placeholder = stringResource(R.string.ui_login_password_placeholder),
-            errorText = authFieldText(AuthField.CONFIRMATION, state.fieldErrors[AuthField.CONFIRMATION]),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-        )
-        if (form.confirmation.isNotEmpty()) {
-            PasswordRule(stringResource(R.string.registration_password_match), password == form.confirmation)
+        Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+            FinPasswordField(
+                label = stringResource(R.string.ui_register_repeat_label),
+                value = form.confirmation,
+                onValueChange = { onEdit(AuthField.CONFIRMATION, it) },
+                enabled = editable,
+                placeholder = stringResource(R.string.ui_login_password_placeholder),
+                errorText = authFieldText(AuthField.CONFIRMATION, state.fieldErrors[AuthField.CONFIRMATION]),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+            )
+            if (form.confirmation.isNotEmpty()) {
+                PasswordRule(stringResource(R.string.registration_password_match), password == form.confirmation)
+            }
+            if (!state.accountCreated) RegistrationPrivacyLink(enabled = editable)
         }
         if (feedback != null) Text(feedback, style = FinTheme.typography.caption, color = FinTheme.colors.red)
-    }
-
-    if (showPrivacyPolicy && editable) {
-        RegistrationPrivacySheet(
-            acknowledged = form.privacyAcknowledged,
-            onDismiss = { showPrivacyPolicy = false },
-            onAcknowledge = {
-                onAcknowledgePrivacy()
-                showPrivacyPolicy = false
-            },
-        )
     }
 }
 

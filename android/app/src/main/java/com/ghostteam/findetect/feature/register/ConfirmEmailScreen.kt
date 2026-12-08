@@ -80,7 +80,7 @@ internal fun ConfirmEmailScreen(
         bottom = {
             if (!state.accountCreated) {
                 FinButton(
-                    text = stringResource(R.string.registration_confirm_submit),
+                    text = stringResource(R.string.ui_register_submit),
                     onClick = submit,
                     enabled = canConfirm,
                     loading = state.working && !state.sendingCode,
@@ -128,6 +128,7 @@ internal fun ConfirmEmailScreen(
                 Text(stringResource(R.string.registration_code_validity),
                     style = FinTheme.typography.caption, color = FinTheme.colors.muted)
             }
+            RegistrationTermsNotice(enabled = !state.working)
             FinButton(
                 text = if (resendSeconds > 0) stringResource(R.string.registration_resend_wait, resendSeconds)
                     else stringResource(R.string.registration_resend),

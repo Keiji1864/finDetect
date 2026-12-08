@@ -35,7 +35,7 @@ data class RegistrationForm(
     val email: String = "",
     val password: String = "",
     val confirmation: String = "",
-    val privacyAcknowledged: Boolean = false,
+    val personalDataConsentGranted: Boolean = false,
 ) {
     fun errors() = AuthFormValidation.registration(name, email, password, confirmation)
 }
@@ -68,9 +68,9 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
     private val pending = MutableStateFlow<RegistrationChallenge?>(null)
     val registrationChallenge = pending.asStateFlow()
 
-    fun acknowledgeRegistrationPrivacy() {
+    fun setRegistrationConsent(granted: Boolean) {
         if (state.value.working || state.value.accountCreated) return
-        form.update { it.copy(privacyAcknowledged = true) }
+        form.update { it.copy(personalDataConsentGranted = granted) }
     }
 
     fun editRegistration(field: AuthField, value: String) {
@@ -93,7 +93,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
 
     fun continueRegistration() {
         val draft = form.value
-        if (!draft.privacyAcknowledged) return
+        if (!draft.personalDataConsentGranted) return
         when {
             BuildConfig.USE_MOCK_API -> register(draft, requestId = "", code = "")
             pending.value == null -> requestRegistrationCode()
@@ -103,7 +103,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
 
     fun requestRegistrationCode() {
         val draft = form.value
-        if (!draft.privacyAcknowledged) return
+        if (!draft.personalDataConsentGranted) return
         val challenge = pending.value
         if (challenge != null && challenge.resendSeconds > 0) return
         submit(draft.errors(), registration = false, sendingCode = true) {
@@ -123,7 +123,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository, privat
 
     fun confirmRegistration() {
         val draft = form.value
-        if (!draft.privacyAcknowledged) return
+        if (!draft.personalDataConsentGranted) return
         val challenge = pending.value ?: return
         if (challenge.code.length == EMAIL_CODE_LENGTH) {
             register(draft, challenge.requestId, challenge.code)
