@@ -50,7 +50,7 @@ import com.ghostteam.findetect.feature.transaction.AddTransactionRoute
 import com.ghostteam.findetect.feature.transaction.EditTransactionRoute
 import com.ghostteam.findetect.feature.transaction.EditTransactionViewModel
 import com.ghostteam.findetect.feature.transaction.FinancePeriodViewModel
-import com.ghostteam.findetect.feature.transaction.FinancePeriodSheet
+import com.ghostteam.findetect.feature.transaction.MonthRangePeriodSheet
 import java.util.UUID
 import com.ghostteam.findetect.feature.onboarding.PinOfferDialog
 
@@ -518,7 +518,7 @@ internal fun AppNavHost(
     }
 
     if (financePeriod.open) {
-        FinancePeriodSheet(financePeriodViewModel)
+        MonthRangePeriodSheet(financePeriodViewModel.selection)
     }
 
     EditTransactionRoute(editTransactionViewModel, transactionSnackbar)

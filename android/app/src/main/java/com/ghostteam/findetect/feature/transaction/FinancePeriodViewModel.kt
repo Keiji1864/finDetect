@@ -36,18 +36,18 @@ class FinancePeriodViewModel @Inject constructor(days: LocalDayObserver) : ViewM
     private val today = days.current().date
     val selection = FinancePeriodSelection(Period.currentMonth(today))
     val state = selection.state
-    val incomeSelection = FinancePeriodSelection(Period.lastSixCalendarMonths(today))
+    val incomeSelection = FinancePeriodSelection(Period.currentMonth(today))
     private var incomePeriodApplied = false
 
     init {
         viewModelScope.launch {
-            days.observe().map { Period.lastSixCalendarMonths(it.date) }.distinctUntilChanged().collect { period ->
+            days.observe().map { Period.currentMonth(it.date) }.distinctUntilChanged().collect { period ->
                 if (!incomePeriodApplied) incomeSelection.updateDefault(period)
             }
         }
     }
 
-    fun open() = selection.open()
+    fun open() = selection.open(atEnd = true)
 
     fun dismiss() {
         selection.dismiss()
