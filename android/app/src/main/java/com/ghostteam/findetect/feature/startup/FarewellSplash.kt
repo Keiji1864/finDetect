@@ -7,15 +7,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
@@ -24,34 +25,39 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ghostteam.findetect.R
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinDimens
-import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.layout
 
-private val farewellMessages = listOf(
-    R.string.farewell_see_you_soon,
-    R.string.farewell_glad_to_see_you,
-    R.string.farewell_come_back_soon,
-)
+
+private val HatWidth = 130.dp
+private const val HatAspectRatio = 388f / 225f
+private val MessageMaxWidth = 300.dp
+private val TapeMaxWidth = 300.dp
+private const val TapeAspectRatio = 880f / 335f
+/** How far the tape and magnifier are pulled up towards the message. */
+private val TapePull = 16.dp
 
 /** Reveals one message before returning the user to sign-in. */
 @Composable
 internal fun FarewellSplash(onFinished: () -> Unit) {
-    val message = rememberSaveable { farewellMessages.random() }
     val opacity = remember { Animatable(0f) }
     val finish by rememberUpdatedState(onFinished)
 
@@ -68,7 +74,7 @@ internal fun FarewellSplash(onFinished: () -> Unit) {
     }
 
     BackHandler(onBack = finish)
-    FarewellFrame(message, Modifier.graphicsLayer { alpha = opacity.value })
+    FarewellFrame(R.string.farewell_see_you_soon, Modifier.graphicsLayer { alpha = opacity.value })
 }
 
 @Composable
@@ -81,27 +87,53 @@ private fun FarewellFrame(@StringRes message: Int, contentModifier: Modifier = M
         Column(
             modifier = contentModifier.widthIn(max = 420.dp).fillMaxWidth()
                 .padding(horizontal = FinDimens.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(FinSpacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_farewell_hat),
                 contentDescription = null,
-                modifier = Modifier.align(Alignment.Start).size(width = 100.dp, height = 56.dp),
+                modifier = Modifier.width(HatWidth).aspectRatio(HatAspectRatio),
             )
-            Text(
+            FarewellMessage(
                 text = stringResource(message),
-                modifier = Modifier.fillMaxWidth(),
-                style = FinTheme.typography.title,
+                style = FinTheme.typography.title.copy(fontSize = 44.sp, lineHeight = 46.sp),
                 color = colors.navy,
-                textAlign = TextAlign.Center,
             )
             Image(
-                painter = painterResource(R.drawable.ic_farewell_magnifier),
+                painter = painterResource(R.drawable.ic_farewell_tape),
                 contentDescription = null,
-                modifier = Modifier.align(Alignment.End).size(64.dp),
-                colorFilter = ColorFilter.tint(colors.navy),
+                modifier = Modifier.widthIn(max = TapeMaxWidth).fillMaxWidth().aspectRatio(TapeAspectRatio)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val pull = TapePull.roundToPx().coerceAtMost(placeable.height)
+                        layout(placeable.width, placeable.height - pull) { placeable.place(0, -pull) }
+                    },
             )
         }
+    }
+}
+
+/**
+ * Centered message that wraps between words only: if the longest word does not fit
+ * the available width (large font scale, narrow screen), the font is shrunk to fit it.
+ */
+@Composable
+private fun FarewellMessage(text: String, style: TextStyle, color: Color) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val limit = minOf(maxWidth, MessageMaxWidth)
+        val fitPx = with(LocalDensity.current) { limit.toPx() } * 0.96f
+        val widest = text.split(' ').maxOf { word ->
+            measurer.measure(word, style, softWrap = false, maxLines = 1).size.width
+        }
+        val scale = if (widest > fitPx) fitPx / widest else 1f
+        Text(
+            text = text,
+            modifier = Modifier.widthIn(max = limit),
+            style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
+            color = color,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

@@ -1,10 +1,15 @@
+
 <resources>
     <string name="registration_send">Send code</string>
     <string name="registration_privacy_link">%1$s ↗</string>
-    <string name="registration_consent_text">I give my %1$s</string>
-    <string name="registration_consent_link">consent to personal data processing</string>
+
+    <string name="registration_consent_text">I accept the terms of %1$s and agree to the %2$s</string>
+    <string name="registration_consent_link">personal data processing</string>
+    <string name="registration_privacy_consent_link">Privacy Policy</string>
+
     <string name="registration_terms_text">By selecting “Create account,” you accept the %1$s.</string>
     <string name="registration_terms_link">terms of service</string>
+
     <string name="registration_code">Email code</string>
     <string name="registration_resend">Send a new code</string>
     <string name="registration_sent">We sent a code to</string>
@@ -13,11 +18,13 @@
     <string name="registration_edit_email">Change email</string>
     <string name="registration_code_validity">The code expires in 10 minutes</string>
     <string name="registration_resend_wait">Send again in %1$d s</string>
+
     <string name="registration_password_min">At least 8 characters</string>
     <string name="registration_password_letter">At least one letter</string>
     <string name="registration_password_digit">At least one digit</string>
     <string name="registration_password_match">Passwords match</string>
     <string name="registration_password_composition">Add at least one letter and one digit</string>
+
     <string name="registration_rule_met">Met</string>
     <string name="registration_rule_pending">Not met</string>
 </resources>

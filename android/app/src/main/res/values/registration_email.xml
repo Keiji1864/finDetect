@@ -1,10 +1,14 @@
+
 <resources>
     <string name="registration_send">Получить код</string>
-    <string name="registration_privacy_link">%1$s ↗</string>
-    <string name="registration_consent_text">Даю %1$s</string>
-    <string name="registration_consent_link">согласие на обработку персональных данных</string>
+
+    <string name="registration_consent_text">Я принимаю условия %1$s и соглашаюсь с %2$s</string>
+    <string name="registration_consent_link">обработки персональных данных</string>
+    <string name="registration_privacy_consent_link">Политикой конфиденциальности</string>
+
     <string name="registration_terms_text">Нажимая «Создать аккаунт», вы принимаете %1$s.</string>
     <string name="registration_terms_link">пользовательское соглашение</string>
+
     <string name="registration_code">Код из письма</string>
     <string name="registration_resend">Отправить код ещё раз</string>
     <string name="registration_sent">Отправили код на</string>
@@ -13,11 +17,13 @@
     <string name="registration_edit_email">Изменить почту</string>
     <string name="registration_code_validity">Код действует 10 минут</string>
     <string name="registration_resend_wait">Отправить ещё раз через %1$d с</string>
+
     <string name="registration_password_min">Не менее 8 символов</string>
     <string name="registration_password_letter">Хотя бы одна буква</string>
     <string name="registration_password_digit">Хотя бы одна цифра</string>
     <string name="registration_password_match">Пароли совпадают</string>
     <string name="registration_password_composition">Добавьте хотя бы одну букву и одну цифру</string>
+
     <string name="registration_rule_met">Выполнено</string>
     <string name="registration_rule_pending">Не выполнено</string>
 </resources>
