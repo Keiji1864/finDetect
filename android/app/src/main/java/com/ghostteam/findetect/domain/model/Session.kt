@@ -1,9 +1,10 @@
 package com.ghostteam.findetect.domain.model
 
+import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SessionUser(val id: String, val email: String, val name: String)
+data class SessionUser(val id: String, val email: String, val name: String, val createdAt: Instant? = null)
 
 /** The login instance changes on sign-in, but remains stable across rotation and restarts. */
 data class SessionIdentity(val userId: String, val sessionId: String)

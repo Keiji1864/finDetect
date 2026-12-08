@@ -36,11 +36,11 @@
     <string name="analytics_open_month_hint">Tap a month to see its income.</string>
     <string name="analytics_preset_week">Week</string>
     <string name="analytics_preset_month">Month</string>
-    <string name="analytics_preset_six_months">6 mo.</string>
-    <string name="analytics_preset_year">Year</string>
+    <string name="analytics_preset_year">12 mo.</string>
     <string name="analytics_date_short">%2$s %1$d</string>
     <string name="analytics_date_with_year">%1$s %2$d</string>
-    <string name="analytics_preset_years">Years</string>
+    <string name="analytics_preset_years">All time</string>
+    <string name="analytics_years">Years</string>
     <string name="analytics_year_to_date">%1$d · through %2$s</string>
     <string name="analytics_year_change">Same period in %1$d: %2$s%%</string>
 </resources>

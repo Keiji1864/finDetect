@@ -7,9 +7,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,19 +74,24 @@ private fun AnalyticsScreen(
     saveAnchor: (LocalDate?) -> Unit,
 ) {
     val timeline = state.timeline
-    val list = key(state.income, state.preset, state.currency, timeline?.today) {
-        rememberLazyListState(initialFirstVisibleItemIndex =
-            if (timeline != null && anchor != null) timeline.indexOf(anchor).coerceAtMost(timeline.lastReportIndex) else 0)
+    // Fixed-window charts need their real bounds to open on the right day, so they get a fresh list once the timeline is ready.
+    val list = key(state.income, state.preset, state.currency, timeline?.today,
+        state.preset.hasFixedWindow && timeline != null) {
+        rememberLazyListState(initialFirstVisibleItemIndex = when {
+            timeline == null -> 0
+            anchor != null -> timeline.indexOf(anchor).coerceAtMost(timeline.lastReportIndex)
+            else -> timeline.defaultIndex
+        })
     }
     val index = timeline?.let { list.firstVisibleItemIndex.coerceAtMost(it.lastReportIndex) } ?: 0
     val count = timeline?.reportSize(index) ?: 0
     val visibleAmounts = remember(timeline, index, count) {
         if (timeline == null) emptyList() else {
-            val start = timeline.windowStart(index, count)
-            List(count) { timeline.windowAmounts(index + it, start) }
+            List(count) { timeline.amountsAt(index + it) }
         }
     }
-    val categories = remember(visibleAmounts) {
+    // Totals of the whole visible window: they define the chart's stack groups and legend.
+    val windowCategories = remember(visibleAmounts) {
         val amounts = mutableMapOf<Category, BigDecimal>()
         for (bucket in visibleAmounts) {
             for ((category, amount) in bucket) {
@@ -92,11 +100,24 @@ private fun AnalyticsScreen(
         }
         categoryTotals(amounts)
     }
+    // The tapped column (the day, or the first day of the tapped month or year), kept only while it is inside the visible window.
+    var selectedRaw by rememberSaveable(state.income, state.preset) { mutableStateOf<String?>(null) }
+    val selectedDay = remember(selectedRaw) { selectedRaw?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
+    val daySelection = if (timeline != null && selectedDay != null &&
+        selectedDay <= timeline.today && timeline.indexOf(selectedDay) - index in 0 until count) selectedDay else null
+    val categories = remember(timeline, daySelection, windowCategories) {
+        if (timeline != null && daySelection != null) categoryTotals(timeline.amountsAt(timeline.indexOf(daySelection)))
+        else windowCategories
+    }
     val currency = state.currency?.name
     val locale = LocalConfiguration.current.locales[0]
     val currentSaveAnchor by rememberUpdatedState(saveAnchor)
     LaunchedEffect(timeline, index) {
-        if (timeline != null) currentSaveAnchor(if (index == 0) null else timeline.date(index))
+        if (timeline != null) currentSaveAnchor(if (index == timeline.defaultIndex) null else timeline.date(index))
+    }
+    // A selection that has scrolled out of the window is dropped once the scroll settles.
+    LaunchedEffect(timeline != null, selectedRaw, daySelection, list.isScrollInProgress) {
+        if (timeline != null && selectedRaw != null && daySelection == null && !list.isScrollInProgress) selectedRaw = null
     }
     FinLazySubScreen(stringResource(R.string.ui_analytics), onBack) {
         item(key = "type") {
@@ -116,20 +137,26 @@ private fun AnalyticsScreen(
                 } else Text(stringResource(R.string.finance_loading), style = FinTheme.typography.caption)
             }
         } else {
-            val period = Period(timeline.windowStart(index, count), minOf(timeline.today, timeline.period(index).end))
+            val period = daySelection?.let { if (state.preset.isDaily) Period(it, it) else timeline.period(timeline.indexOf(it)) }
+                ?: Period(timeline.windowStart(index, count), minOf(timeline.today, timeline.period(index).end))
             val bucketAction: ((Period) -> Unit)? = when {
                 state.preset == AnalyticsPreset.YEARS -> { bucket -> openYear(bucket.start.year) }
-                state.preset == AnalyticsPreset.YEAR && state.income -> openMonth
                 else -> null
             }
             item(key = "summary") {
                 PeriodSummary(categories.sumOf { it.amount }, currency, period)
                 Text(stringResource(R.string.analytics_all_accounts), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
             }
-            item(key = "plot") { AnalyticsChart(timeline, index, visibleAmounts, list, categories, state.income, currency, bucketAction) }
-            if (state.preset == AnalyticsPreset.YEARS || (state.income && state.preset == AnalyticsPreset.YEAR)) {
+            item(key = "plot") {
+                AnalyticsChart(timeline, index, visibleAmounts, list, windowCategories, state.income, currency, bucketAction,
+                    daySelection) { day ->
+                    selectedRaw = if (day == daySelection) null else day.toString()
+                }
+            }
+            // A selected year shows its categories straight away; the year list returns once the selection is cleared.
+            if (state.preset == AnalyticsPreset.YEARS && daySelection == null) {
                 item {
-                    Text(stringResource(if (state.preset == AnalyticsPreset.YEARS) R.string.analytics_preset_years else R.string.analytics_months),
+                    Text(stringResource(R.string.analytics_years),
                         style = FinTheme.typography.sectionTitle, color = FinTheme.colors.navy)
                 }
                 items(count, key = { "bucket-" + timeline.date(index + it) }) { offset ->
@@ -196,7 +223,7 @@ private fun IncomeMonthDetail(
 internal fun analyticsPreviewState(isIncome: Boolean = false): AnalyticsUiState {
     val summary = transactionsPreviewSummary(isIncome)
     val period = if (isIncome) Period(LocalDate(2026, 6, 1), LocalDate(2026, 11, 30))
-        else Period(LocalDate(2026, 11, 1), LocalDate(2026, 11, 30))
+    else Period(LocalDate(2026, 11, 1), LocalDate(2026, 11, 30))
     val request = AnalyticsRequest(isIncome, period, LocalDate(2026, 11, 15), TimeZone.UTC)
     return AnalyticsUiState(request, AppCurrency.RUB,
         buildAnalyticsSummary(summary, isIncome, period.start, period.end), loading = false)

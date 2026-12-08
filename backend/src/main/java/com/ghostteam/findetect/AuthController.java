@@ -2,6 +2,8 @@ package com.ghostteam.findetect;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,7 +23,7 @@ public class AuthController {
     record Login(@NotBlank @Email @Size(max=254) String email, @NotNull @Size(max=128) String password) {}
     record Refresh(@NotBlank @Size(max=128) String refreshToken) {}
     record Rename(@NotBlank @Size(max=50) String name) {}
-    record User(UUID id, String email, String name) {}
+    record User(UUID id, String email, String name, Instant createdAt) {}
     record Tokens(String accessToken, String refreshToken, long expiresIn) {}
     record Result(User user, Tokens tokens) {}
 
@@ -36,24 +38,30 @@ public class AuthController {
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public Result register(@Valid @RequestBody Register input) {
-        User user = new User(UUID.randomUUID(), email(input.email()), input.name().strip());
-        codes.consume(user.email(), input.requestId(), input.code());
+        UUID id = UUID.randomUUID();
+        String email = email(input.email());
+        String name = input.name().strip();
+        codes.consume(email, input.requestId(), input.code());
+        Instant createdAt;
         try {
-            db.update("INSERT INTO users(id,email,name,password_hash) VALUES(?,?,?,?)",
-                    user.id(), user.email(), user.name(), secrets.hashPassword(input.password()));
+            createdAt = db.queryForObject("INSERT INTO users(id,email,name,password_hash) VALUES(?,?,?,?) RETURNING created_at",
+                    (rs, i) -> rs.getObject(1, OffsetDateTime.class).toInstant(),
+                    id, email, name, secrets.hashPassword(input.password()));
         } catch (DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
+        User user = new User(id, email, name, createdAt);
         return new Result(user, issue(user.id()));
     }
 
     @PostMapping("/auth/login")
     public Result login(@Valid @RequestBody Login input) {
-        var rows = db.queryForList("SELECT id,email,name,password_hash FROM users WHERE email=? FOR UPDATE", email(input.email()));
+        var rows = db.queryForList("SELECT id,email,name,password_hash,created_at FROM users WHERE email=? FOR UPDATE", email(input.email()));
         String hash = rows.isEmpty() ? dummyHash : (String) rows.get(0).get("password_hash");
         if (!secrets.verifyPassword(input.password(), hash) || rows.isEmpty()) throw unauthorized();
         var row = rows.get(0);
-        User user = new User((UUID) row.get("id"), (String) row.get("email"), (String) row.get("name"));
+        User user = new User((UUID) row.get("id"), (String) row.get("email"), (String) row.get("name"),
+                ((java.sql.Timestamp) row.get("created_at")).toInstant());
         return new Result(user, issue(user.id()));
     }
 
@@ -145,8 +153,9 @@ public class AuthController {
     }
 
     private User profile(UUID id) {
-        return db.queryForObject("SELECT id,email,name FROM users WHERE id=?", (rs,i) ->
-                new User(id,rs.getString("email"),rs.getString("name")),id);
+        return db.queryForObject("SELECT id,email,name,created_at FROM users WHERE id=?", (rs,i) ->
+                new User(id,rs.getString("email"),rs.getString("name"),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant()),id);
     }
 
     private Tokens issue(UUID id) {

@@ -2,7 +2,6 @@ package com.ghostteam.findetect.feature.analytics
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -20,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.ghostteam.findetect.R
@@ -55,6 +57,10 @@ import java.math.RoundingMode
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.daysUntil
 
 private val ChartHeight = 148.dp
 
@@ -88,13 +94,16 @@ internal fun AnalyticsChart(
     income: Boolean,
     currency: String,
     onOpenBucket: ((Period) -> Unit)?,
+    selectedDay: LocalDate? = null,
+    onSelectDay: ((LocalDate) -> Unit)? = null,
 ) {
     val c = FinTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val shortMonths = stringArrayResource(R.array.calendar_short_months)
     val weekdays = remember(locale) { DateFormatSymbols(locale).shortWeekdays }
-    val groups = remember(income, categories) {
-        if (income) emptyList() else chartCategoryGroups(categories, if (categories.size > 4) 3 else 4)
+    // Income is split by category exactly like expenses: ranked groups, the rest in "Other", plus the legend.
+    val groups = remember(categories) {
+        chartCategoryGroups(categories, if (categories.size > 4) 3 else 4)
     }
     val colors = categoryChartColors(c)
     val step = remember(visibleAmounts) {
@@ -124,7 +133,7 @@ internal fun AnalyticsChart(
                     }
                     LazyRow(Modifier.fillMaxWidth(), state = listState, reverseLayout = true,
                         flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Start)) {
-                        items(timeline.chartSize(visibleSlots)) { position ->
+                        items(timeline.chartSize()) { position ->
                             val extraPixel = if (position % visibleSlots < available % visibleSlots) 1 else 0
                             val slot = with(density) { (available / visibleSlots + extraPixel).toDp() }
                             val period = timeline.period(position)
@@ -132,14 +141,36 @@ internal fun AnalyticsChart(
                             val total = amounts.values.sumOf { it }
                             val range = periodLabel(period, locale)
                             val description = stringResource(R.string.analytics_chart_bucket, range, formatMoney(total, currency, locale))
-                            val action = if (onOpenBucket == null || period.start > timeline.today) Modifier
-                                else Modifier.clickable(role = Role.Button) { onOpenBucket(period) }
-                            Column(Modifier.width(slot).then(action).semantics(mergeDescendants = true) {
-                                contentDescription = description
-                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            val daily = timeline.preset.isDaily
+                            // Slots after today stay empty: nothing is drawn, labelled, or tappable.
+                            val future = timeline.isFuture(position)
+                            val selected = !future && selectedDay == period.start
+                            val action = when {
+                                future -> Modifier
+                                // A bucket that has not started yet cannot be selected.
+                                onSelectDay != null && period.start <= timeline.today ->
+                                    Modifier.selectable(selected, role = Role.Button) { onSelectDay(period.start) }
+                                onOpenBucket == null || period.start > timeline.today -> Modifier
+                                else -> Modifier.clickable(role = Role.Button) { onOpenBucket(period) }
+                            }
+                            val highlight = if (!daily) Modifier else Modifier
+                                .padding(horizontal = 1.dp)
+                                .then(
+                                    if (selected) Modifier.background(
+                                        c.cream,
+                                        RoundedCornerShape(if (visibleSlots > 7) 3.dp else 8.dp)
+                                    ) else Modifier
+                                )
+                            Column(
+                                Modifier.width(slot).then(action)
+                                    .semantics(mergeDescendants = true) {
+                                        if (!future) contentDescription = description
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Canvas(Modifier.fillMaxWidth().height(ChartHeight)) {
-                                    val width = if (timeline.preset == AnalyticsPreset.SIX_MONTHS) size.width * 0.78f
-                                        else minOf(22.dp.toPx(), size.width * 0.62f)
+                                    if (future) return@Canvas
+                                    val width = minOf(22.dp.toPx(), size.width * 0.62f)
                                     val x = (size.width - width) / 2
                                     var bottom = size.height
                                     if (total.signum() == 0) {
@@ -157,22 +188,52 @@ internal fun AnalyticsChart(
                                     }
                                 }
                                 val date = period.start
-                                val label = when (timeline.preset) {
+                                val label = if (future) "" else when (timeline.preset) {
                                     AnalyticsPreset.WEEK -> weekdays[if (date.dayOfWeek.ordinal == 6) Calendar.SUNDAY
-                                        else Calendar.MONDAY + date.dayOfWeek.ordinal].trimEnd('.')
-                                    AnalyticsPreset.MONTH -> when {
-                                        date.dayOfMonth in 7..21 && date.dayOfMonth % 7 == 0 -> date.dayOfMonth.toString()
-                                        date.dayOfMonth >= 28 && date == Period.currentMonth(date).end -> date.dayOfMonth.toString()
-                                        else -> ""
+                                    else Calendar.MONDAY + date.dayOfWeek.ordinal].trimEnd('.')
+                                    // Sparse labels keep a few empty slots between them in the 30-day window.
+                                    // The day right next to the selected one gives way to it, so the two labels never overlap.
+                                    AnalyticsPreset.MONTH -> {
+                                        val besideSelected = selectedDay != null && abs(date.daysUntil(selectedDay)) == 1
+                                        if (selected || (date.dayOfWeek == DayOfWeek.MONDAY && !besideSelected)) {
+                                            date.dayOfMonth.toString()
+                                        } else ""
                                     }
-                                    AnalyticsPreset.SIX_MONTHS -> if (date.dayOfMonth <= 7) shortMonths[date.monthNumber - 1] else ""
                                     AnalyticsPreset.YEAR -> shortMonths[date.monthNumber - 1].take(1).uppercase(locale)
                                     AnalyticsPreset.YEARS -> date.year.toString()
                                 }
                                 // Place sparse labels over neighboring empty slots on dense charts.
-                                Box(Modifier.fillMaxWidth().height(dateLabelHeight), contentAlignment = Alignment.Center) {
-                                    if (label.isNotEmpty()) Text(label, Modifier.wrapContentWidth(unbounded = true),
-                                        style = axisStyle, color = c.muted, maxLines = 1)
+                                Box(
+                                    Modifier.fillMaxWidth().height(dateLabelHeight),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (label.isNotEmpty()) {
+                                        // Unbounded width: a two-digit date wider than its slot spills over the empty neighbors instead of being cut to its first digit.
+                                        Text(
+                                            label,
+                                            Modifier.wrapContentWidth(unbounded = true),
+                                            style = if (selected) {
+                                                axisStyle.copy(fontWeight = FontWeight.Bold)
+                                            } else {
+                                                axisStyle
+                                            },
+                                            color = if (selected) c.navy else c.muted,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+
+                                    if (selected) {
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 2.dp)
+                                                .width(12.dp)
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(c.cream)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -191,8 +252,7 @@ internal fun AnalyticsChart(
                     groups.forEachIndexed { i, group ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
                             val color = colors[i]
-                            Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color.fill)
-                                .then(if (color.outlined) Modifier.border(1.dp, c.muted, FinTheme.shapes.round) else Modifier))
+                            Box(Modifier.size(8.dp).clip(FinTheme.shapes.round).background(color.fill))
                             Text(group.label(), style = FinTheme.typography.caption, color = c.navy)
                         }
                     }
