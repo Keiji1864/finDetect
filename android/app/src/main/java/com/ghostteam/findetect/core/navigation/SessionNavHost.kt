@@ -1,10 +1,13 @@
 package com.ghostteam.findetect.core.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,6 +29,7 @@ import com.ghostteam.findetect.feature.register.RegisterScreen
 import com.ghostteam.findetect.feature.recovery.RecoveryRoute
 import com.ghostteam.findetect.feature.security.AppLockHost
 import com.ghostteam.findetect.feature.session.*
+import com.ghostteam.findetect.feature.startup.FarewellSplash
 import com.ghostteam.findetect.feature.startup.StartupSplash
 
 /** The outer back stack owns every user ViewModel and is removed completely on session changes. */
@@ -45,9 +49,12 @@ internal fun SessionNavHost(
     val session by viewModel.state.collectAsStateWithLifecycle()
     val access by lock.state.collectAsStateWithLifecycle()
     val root = rememberNavController()
+    val signedOutByUser = session == SessionState.SignedOutByUser
+    var farewellFinished by rememberSaveable(signedOutByUser) { mutableStateOf(false) }
     val destination = when (val current = session) {
         is SessionState.Active -> "user/${current.identity.sessionId}"
         SessionState.Restoring -> "loading"
+        SessionState.SignedOutByUser -> if (farewellFinished) "auth" else "farewell"
         else -> "auth"
     }
     LaunchedEffect(destination) {
@@ -76,6 +83,13 @@ internal fun SessionNavHost(
             modifier = if (showStartupSplash) Modifier.clearAndSetSemantics {} else Modifier,
         ) {
             composable("loading") { SessionLoading() }
+            composable(
+                route = "farewell",
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+            ) {
+                FarewellSplash(onFinished = { farewellFinished = true })
+            }
             composable("auth") {
                 if (destination == "auth") {
                     AuthNavHost(session, viewModel::retry)

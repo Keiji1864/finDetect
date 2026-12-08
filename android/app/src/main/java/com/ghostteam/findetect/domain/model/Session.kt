@@ -17,6 +17,7 @@ enum class ReauthenticationReason { SESSION_EXPIRED, PASSWORD_CHANGED, PASSWORD_
 sealed interface SessionState {
     data object Restoring : SessionState
     data object SignedOut : SessionState
+    data object SignedOutByUser : SessionState
     data class Active(val identity: SessionIdentity, val user: SessionUser, val onboarding: OnboardingStep) : SessionState
     data class ReauthenticationRequired(
         val user: SessionUser?,

@@ -504,7 +504,7 @@ class SessionManager @Inject constructor(
                 storage.write(done)
                 record = done
                 device.finishCleanups(setOf(userId))
-                mutableState.value = SessionState.SignedOut
+                mutableState.value = SessionState.SignedOutByUser
             } catch (_: Exception) {
                 mutableState.value = SessionState.StorageError()
                 if (users.current.value?.identity?.userId == userId) closeUserScope()
