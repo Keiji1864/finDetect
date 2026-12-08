@@ -18,15 +18,17 @@ import kotlinx.datetime.toLocalDateTime
 internal enum class AnalyticsPreset(@get:StringRes val label: Int, val unit: DateTimeUnit.DateBased) {
     WEEK(R.string.analytics_preset_week, DateTimeUnit.DAY),
     MONTH(R.string.analytics_preset_month, DateTimeUnit.DAY),
-    SIX_MONTHS(R.string.analytics_preset_six_months, DateTimeUnit.WEEK),
     YEAR(R.string.analytics_preset_year, DateTimeUnit.MONTH),
     YEARS(R.string.analytics_preset_years, DateTimeUnit.YEAR);
 
-    val hasRollingReport: Boolean get() = this == SIX_MONTHS || this == YEAR
+    /** Day-by-day charts with a fixed window that scrolls from the registration day up to today. */
+    val isDaily: Boolean get() = this == WEEK || this == MONTH
+
+    /** Charts with a fixed window that scrolls from the registration day (month) up to today: the daily modes and the 12 months. */
+    val hasFixedWindow: Boolean get() = isDaily || this == YEAR
 
     fun bucketStart(date: LocalDate): LocalDate = when (this) {
         WEEK, MONTH -> date
-        SIX_MONTHS -> date.minus(date.dayOfWeek.ordinal, DateTimeUnit.DAY)
         YEAR -> LocalDate(date.year, date.monthNumber, 1)
         YEARS -> LocalDate(date.year, 1, 1)
     }
@@ -39,12 +41,22 @@ internal class AnalyticsTimeline(
     records: List<TransactionDetails>,
     zone: TimeZone,
     showFullCurrentYear: Boolean,
+    registration: LocalDate? = null,
 ) {
     private val amounts = mutableMapOf<LocalDate, MutableMap<Category, BigDecimal>>()
-    private val weekDays = mutableMapOf<LocalDate, MutableMap<Category, BigDecimal>>()
     private var previousYearToDate = BigDecimal.ZERO
-    private val newest = if (preset == AnalyticsPreset.YEAR && showFullCurrentYear) LocalDate(today.year, 12, 1)
-        else preset.bucketStart(today)
+    // Fixed number of slots in the viewport: 7 days for the week, 30 for the month, 12 months for the year.
+    private val windowSlots = when (preset) {
+        AnalyticsPreset.WEEK -> 7
+        AnalyticsPreset.MONTH -> 30
+        AnalyticsPreset.YEAR -> 12
+        else -> 0
+    }
+    // A fixed viewport is anchored by its left edge, so it may end with empty (future) slots after today.
+    private val newest = when {
+        preset.hasFixedWindow -> preset.bucketStart(today.plus(windowSlots - 1, preset.unit))
+        else -> preset.bucketStart(today)
+    }
 
     init {
         val priorCutoff = today.minus(1, DateTimeUnit.YEAR)
@@ -53,33 +65,37 @@ internal class AnalyticsTimeline(
             val bucket = amounts.getOrPut(preset.bucketStart(date)) { mutableMapOf() }
             val amount = record.transaction.amount
             bucket[record.category] = (bucket[record.category] ?: BigDecimal.ZERO) + amount
-            if (preset == AnalyticsPreset.SIX_MONTHS) {
-                val day = weekDays.getOrPut(date) { mutableMapOf() }
-                day[record.category] = (day[record.category] ?: BigDecimal.ZERO) + amount
-            }
             if (preset == AnalyticsPreset.YEARS && date.year == priorCutoff.year && date <= priorCutoff) {
                 previousYearToDate += amount
             }
         }
     }
 
-    private val first = amounts.keys.minOrNull() ?: newest
+    // Fixed-window charts reach back to the registration day/month (or an earlier record) and never before it.
+    private val first = if (preset.hasFixedWindow) {
+        listOfNotNull(registration, amounts.keys.minOrNull()).minOrNull()?.coerceAtMost(today) ?: today
+    } else amounts.keys.minOrNull() ?: newest
     private val historySize = indexOf(first) + 1
     private val size = maxOf(historySize, windowSize(0))
 
-    // Keep at least one earlier reporting window available when the recorded history is short.
-    val lastReportIndex = if (preset.hasRollingReport) maxOf(historySize - 1, windowSize(0)) else size - 1
+    // The oldest window starts at the registration day/month; shorter history leaves the rest of the window empty.
+    val lastReportIndex = when {
+        preset.hasFixedWindow -> size - windowSize(0)
+        else -> size - 1
+    }
 
-    fun reportSize(index: Int): Int =
-        if (preset.hasRollingReport) windowSize(index) else minOf(windowSize(index), size - index)
+    /** Where the chart opens: the window ending today. Other presets open on the newest interval. */
+    val defaultIndex: Int = if (preset.hasFixedWindow) minOf(windowSlots - 1, lastReportIndex) else 0
 
-    // Fill the viewport to the left of the oldest anchor so it can still reach the right edge.
-    fun chartSize(visibleSlots: Int): Int =
-        if (preset.hasRollingReport) lastReportIndex + visibleSlots else size
+    /** Only fixed-window charts show slots after today; they stay empty and cannot be selected. */
+    fun isFuture(index: Int): Boolean = preset.hasFixedWindow && date(index) > today
+
+    fun reportSize(index: Int): Int = minOf(windowSize(index), size - index)
+
+    fun chartSize(): Int = size
 
     fun indexOf(date: LocalDate): Int = when (preset) {
         AnalyticsPreset.WEEK, AnalyticsPreset.MONTH -> date.daysUntil(newest)
-        AnalyticsPreset.SIX_MONTHS -> preset.bucketStart(date).daysUntil(newest) / 7
         AnalyticsPreset.YEAR -> (newest.year - date.year) * 12 + newest.monthNumber - date.monthNumber
         AnalyticsPreset.YEARS -> newest.year - date.year
     }.coerceAtLeast(0)
@@ -87,13 +103,7 @@ internal class AnalyticsTimeline(
     fun date(index: Int): LocalDate = newest.minus(index, preset.unit)
 
     fun windowSize(index: Int): Int = when (preset) {
-        AnalyticsPreset.WEEK -> 7
-        AnalyticsPreset.MONTH -> {
-            val exclusiveEnd = date(index).plus(1, DateTimeUnit.DAY)
-            exclusiveEnd.minus(1, DateTimeUnit.MONTH).daysUntil(exclusiveEnd)
-        }
-        AnalyticsPreset.SIX_MONTHS -> indexOf(halfYearStart(index)) - index + 1
-        AnalyticsPreset.YEAR -> 12
+        AnalyticsPreset.WEEK, AnalyticsPreset.MONTH, AnalyticsPreset.YEAR -> windowSlots
         AnalyticsPreset.YEARS -> historySize.coerceIn(1, 5)
     }
 
@@ -103,24 +113,7 @@ internal class AnalyticsTimeline(
         return Period(start, minOf(end, today).coerceAtLeast(start))
     }
 
-    private fun halfYearStart(index: Int) =
-        period(index).end.plus(1, DateTimeUnit.DAY).minus(6, DateTimeUnit.MONTH)
-
-    fun windowStart(index: Int, count: Int): LocalDate =
-        if (preset == AnalyticsPreset.SIX_MONTHS) halfYearStart(index) else date(index + count - 1)
-
-    fun windowAmounts(position: Int, start: LocalDate): Map<Category, BigDecimal> {
-        val monday = date(position)
-        if (preset != AnalyticsPreset.SIX_MONTHS || start <= monday) return amountsAt(position)
-        val amounts = mutableMapOf<Category, BigDecimal>()
-        for (offset in 0..6) {
-            val date = monday.plus(offset, DateTimeUnit.DAY)
-            if (date >= start) weekDays[date]?.forEach { (category, amount) ->
-                amounts[category] = (amounts[category] ?: BigDecimal.ZERO) + amount
-            }
-        }
-        return amounts
-    }
+    fun windowStart(index: Int, count: Int): LocalDate = date(index + count - 1)
 
     fun yearChange(index: Int): BigDecimal? {
         val current = amountsAt(index)

@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.domain.model.AnalyticsSummary
 import com.ghostteam.findetect.domain.model.AppCurrency
+import com.ghostteam.findetect.domain.model.SessionState
 import com.ghostteam.findetect.domain.model.TransactionFilter
+import com.ghostteam.findetect.domain.repository.AuthRepository
 import com.ghostteam.findetect.domain.repository.SettingsRepository
 import com.ghostteam.findetect.domain.repository.TransactionRepository
 import com.ghostteam.findetect.domain.usecase.ObserveAnalyticsUseCase
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
@@ -99,6 +102,7 @@ class AnalyticsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val clock: Clock,
     settings: SettingsRepository,
+    auth: AuthRepository,
     transactions: TransactionRepository,
     observeAnalytics: ObserveAnalyticsUseCase,
 ) : ViewModel() {
@@ -108,8 +112,10 @@ class AnalyticsViewModel @Inject constructor(
     private val isIncome = savedState.getStateFlow("analyticsIncome", savedState.get<String>("type") == "income")
     private val reload = MutableStateFlow(0)
     private fun prefix(income: Boolean) = if (income) "income" else "expense"
-    private fun preset(income: Boolean) = savedState.getStateFlow(prefix(income) + "Scale",
-        if (income) AnalyticsPreset.SIX_MONTHS.name else AnalyticsPreset.MONTH.name)
+    // One period for both types: switching between expenses and income keeps the chosen mode (week, month, ...).
+    private val savedScale = savedState.getStateFlow("analyticsScale", AnalyticsPreset.MONTH.name)
+    private fun presetOf(name: String): AnalyticsPreset = AnalyticsPreset.entries.firstOrNull { it.name == name }
+        ?: AnalyticsPreset.MONTH
 
     val detail = combine(environment, reload) { env, _ ->
         AnalyticsRequest(true, month, env.today, env.zone)
@@ -117,15 +123,24 @@ class AnalyticsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000),
             AnalyticsUiState(AnalyticsRequest(true, month, environment.value.today, environment.value.zone)))
 
+    /** The first day the daily charts may show; null until the profile carries a registration date. */
+    private val registeredAt = auth.state.map { session ->
+        when (session) {
+            is SessionState.Active -> session.user.createdAt
+            is SessionState.ReauthenticationRequired -> session.user?.createdAt
+            else -> null
+        }
+    }.distinctUntilChanged()
+
     private val selection = isIncome.flatMapLatest { income ->
-        preset(income).map { scale ->
-            TimelineSelection(income, AnalyticsPreset.valueOf(scale), savedState.get<Int>(prefix(income) + "DrillYear"))
+        savedScale.map { scale ->
+            TimelineSelection(income, presetOf(scale), savedState.get<Int>(prefix(income) + "DrillYear"))
         }
     }
 
     private fun pendingTimeline(): TimelineState {
         val income = isIncome.value
-        return TimelineState(income, AnalyticsPreset.valueOf(preset(income).value))
+        return TimelineState(income, presetOf(savedScale.value))
     }
 
     internal val overview = combine(environment, reload) { env, _ -> env }.flatMapLatest { env ->
@@ -135,10 +150,13 @@ class AnalyticsViewModel @Inject constructor(
                 .map { records -> records.groupBy { it.category.isIncome } }
                 .flowOn(Dispatchers.Default)
             // Mode changes reuse the current Room snapshot and replace the chart only once it is ready.
-            combine(history, selection) { records, selected -> records[selected.income].orEmpty() to selected }
-                .mapLatest { (records, selected) ->
+            combine(history, selection, registeredAt) { records, selected, registered ->
+                Triple(records[selected.income].orEmpty(), selected, registered?.toLocalDateTime(env.zone)?.date)
+            }
+                .mapLatest { (records, selected, registered) ->
                     val timeline = withContext(Dispatchers.Default) {
-                        AnalyticsTimeline(selected.scale, env.today, records, env.zone, selected.drillYear == env.today.year)
+                        AnalyticsTimeline(selected.scale, env.today, records, env.zone,
+                            selected.drillYear == env.today.year, registered)
                     }
                     TimelineState(selected.income, selected.scale, currency, timeline)
                 }
@@ -152,17 +170,21 @@ class AnalyticsViewModel @Inject constructor(
     fun selectType(income: Boolean) { savedState["analyticsIncome"] = income }
 
     internal fun selectPreset(scale: AnalyticsPreset, anchor: LocalDate? = null) {
-        val key = prefix(isIncome.value)
-        savedState[key + "DrillYear"] = anchor?.year
-        savedState[key + "Anchor"] = anchor?.toString()
-        savedState[key + "Scale"] = scale.name
+        // The mode is shared, so the other type's saved position (made for the old mode) is dropped too.
+        for (income in listOf(false, true)) {
+            val key = prefix(income)
+            val current = income == isIncome.value
+            savedState[key + "DrillYear"] = if (current) anchor?.year else null
+            savedState[key + "Anchor"] = if (current) anchor?.toString() else null
+        }
+        savedState["analyticsScale"] = scale.name
     }
 
     internal fun anchor(income: Boolean): LocalDate? =
         savedState.get<String>(prefix(income) + "Anchor")?.let(LocalDate::parse)
 
     internal fun rememberAnchor(income: Boolean, scale: AnalyticsPreset, date: LocalDate?) {
-        if (isIncome.value == income && preset(income).value == scale.name) {
+        if (isIncome.value == income && savedScale.value == scale.name) {
             savedState[prefix(income) + "Anchor"] = date?.toString()
         }
     }
