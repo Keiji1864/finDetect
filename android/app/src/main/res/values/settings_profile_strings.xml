@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Настройки: главный экран -->
-    <string name="ui_settings_appearance">Оформление и язык</string>
-    <string name="ui_settings_appearance_hint">%1$s читаемость · %2$s</string>
+    <string name="ui_settings_appearance">Персонализация</string>
+    <string name="ui_settings_appearance_hint">Размер текста: %1$s · %2$s</string>
     <string name="ui_settings_currency">Валюта</string>
     <string name="ui_settings_currency_hint">Российский рубль</string>
     <string name="ui_settings_security">Безопасность</string>
@@ -12,16 +12,16 @@
     <string name="ui_settings_gamification">Игровые элементы</string>
     <string name="ui_settings_gamification_hint">Серии дней и достижения</string>
 
-    <!-- Оформление и язык -->
-    <string name="readability_title">Читаемость</string>
+    <!-- Персонализация -->
+    <string name="readability_title">Размер текста</string>
     <string name="ui_language">Язык</string>
-    <string name="readability_standard">Стандартная</string>
-    <string name="readability_enhanced">Повышенная</string>
+    <string name="readability_standard">Стандартный</string>
+    <string name="readability_enhanced">Крупный</string>
     <string name="ui_navigate_back">Назад</string>
     <string name="ui_language_ru">Русский</string>
     <string name="ui_language_en">English</string>
     <string name="ui_preview">Предпросмотр</string>
-    <string name="ui_preview_hint">Размер и контраст текста в операции</string>
+    <string name="ui_preview_hint">Как выглядит приложение</string>
 
     <!-- Валюта отображения -->
     <string name="ui_currency_title">Валюта отображения</string>

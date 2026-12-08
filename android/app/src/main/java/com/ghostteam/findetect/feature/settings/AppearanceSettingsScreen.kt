@@ -22,12 +22,13 @@ import com.ghostteam.findetect.core.designsystem.component.FinCard
 import com.ghostteam.findetect.core.designsystem.component.FinSelectField
 import com.ghostteam.findetect.core.designsystem.component.FinSubScreen
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
+import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
 import com.ghostteam.findetect.core.designsystem.theme.FinTheme
 import com.ghostteam.findetect.feature.prototype.DisplayRow
 
 private enum class AppearanceSheet { Readability, Language }
 
-/** Оформление и язык (Figma 07). */
+/** Персонализация: размер текста, язык, иконка приложения и предпросмотр (Figma 07). */
 @Composable
 fun AppearanceSettingsScreen(
     onBack: () -> Unit = {},
@@ -59,13 +60,16 @@ fun AppearanceSettingsScreen(
         )
         if (writeError) FinNotice(stringResource(R.string.settings_write_error))
         ApplicationIconSettings()
+        // The sample operation sits inside the preview card, so the card shows what the app will look like.
         FinCard {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.ui_preview), style = FinTheme.typography.label, color = FinTheme.colors.navy)
-                Text(stringResource(R.string.ui_preview_hint), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+            Column(verticalArrangement = Arrangement.spacedBy(FinSpacing.m)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.ui_preview), style = FinTheme.typography.sectionTitle, color = FinTheme.colors.navy)
+                    Text(stringResource(R.string.ui_preview_hint), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
+                }
+                DisplayRow(R.string.ui_groceries, R.string.ui_store, R.string.ui_groceries_amount, R.drawable.ic_basket)
             }
         }
-        DisplayRow(R.string.ui_groceries, R.string.ui_store, R.string.ui_groceries_amount, R.drawable.ic_basket)
     }
 
     when (sheet) {
