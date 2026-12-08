@@ -11,6 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -32,7 +36,6 @@ import com.ghostteam.findetect.core.navigation.Destination
 import com.ghostteam.findetect.core.util.Period
 import com.ghostteam.findetect.core.util.formatDate
 import com.ghostteam.findetect.core.util.formatMoney
-import com.ghostteam.findetect.core.util.formatMonth
 import com.ghostteam.findetect.core.util.formatSignedMoney
 import com.ghostteam.findetect.domain.model.*
 import com.ghostteam.findetect.feature.prototype.MainScreenPreview
@@ -64,7 +67,7 @@ fun TransactionsRoute(
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     val visibleState = if (state.request?.let { it.period == period && it.isIncome == isIncome } == true) state
-        else state.copy(summary = null, loading = true)
+    else state.copy(summary = null, loading = true)
     TransactionsScreen(visibleState, isIncome, period, onOpenPeriod, onAddTransaction, onOpenSettings, onOpenAnalytics,
         viewModel::retry, onEditTransaction)
 }
@@ -83,13 +86,25 @@ fun TransactionsScreen(
     onEditTransaction: (String) -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val periodLabel = when {
-        isIncome -> period.monthRangeLabel(locale)
-        period == Period.currentMonth(period.start) -> period.start.formatMonth(locale)
-        else -> stringResource(R.string.transactions_period_range, period.start.formatDate(locale), period.end.formatDate(locale))
-    }
+    val periodLabel = period.monthRangeLabel(locale)
     val summary = state.summary
     val currency = state.currency?.name
+    // One selection for the ring and the legend; it is dropped when the tab or the period changes.
+    var selectedCategoryId by rememberSaveable(isIncome, period) { mutableStateOf<String?>(null) }
+    val selectedGroup = remember(summary?.categories, selectedCategoryId) {
+        summary?.categories?.let { chartCategoryGroups(it) }?.firstOrNull { it.id == selectedCategoryId }
+    }
+    // The list below the chart: everything, or only the selected category (for "Other", all categories it holds).
+    val visibleDays = remember(summary, selectedGroup) {
+        val days = summary?.days.orEmpty()
+        if (selectedGroup == null) days else {
+            val ids = selectedGroup.members.map { it.category.id }.toSet()
+            days.mapNotNull { day ->
+                day.transactions.filter { it.category.id in ids }.takeIf { it.isNotEmpty() }
+                    ?.let { TransactionsDay(day.date, it) }
+            }
+        }
+    }
     PrototypeScreen(if (isIncome) R.string.ui_income else R.string.ui_expenses,
         onSettings = onOpenSettings, onAnalytics = onOpenAnalytics,
         action = { FinButton(stringResource(if (isIncome) R.string.ui_add_income else R.string.ui_add_expense), onAddTransaction) }) {
@@ -133,8 +148,11 @@ fun TransactionsScreen(
             }
         }
         if (summary != null && summary.categories.isNotEmpty() && currency != null) {
-            item(key = "chart") { CategoryChart(summary.categories, summary.total, currency) }
-            item(key = "insight") {
+            item(key = "chart") {
+                CategoryChart(summary.categories, summary.total, currency, selectedGroup?.id) { selectedCategoryId = it }
+            }
+            // While a category is selected the advice cards (about the whole period) give way to its operations.
+            if (selectedGroup == null) item(key = "insight") {
                 val largest = summary.categories.first()
                 FinAdviceCard(
                     title = stringResource(if (isIncome) R.string.transactions_largest_income else R.string.transactions_largest_expense,
@@ -142,7 +160,7 @@ fun TransactionsScreen(
                     text = stringResource(R.string.transactions_category_share, largest.percentage),
                 )
             }
-            state.comparison?.let { comparison ->
+            state.comparison?.takeIf { selectedGroup == null }?.let { comparison ->
                 item(key = "period_comparison") {
                     val change = comparison.difference
                     FinAdviceCard(
@@ -158,7 +176,7 @@ fun TransactionsScreen(
                 }
             }
         }
-        summary?.days?.forEach { day ->
+        visibleDays.forEach { day ->
             item(key = "day-${day.date}") {
                 Text(day.date.formatDate(locale), style = FinTheme.typography.caption, color = FinTheme.colors.muted)
             }

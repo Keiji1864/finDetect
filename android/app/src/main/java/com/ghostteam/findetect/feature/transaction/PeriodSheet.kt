@@ -21,6 +21,7 @@ import com.ghostteam.findetect.core.designsystem.component.FinBottomSheet
 import com.ghostteam.findetect.core.designsystem.component.FinButton
 import com.ghostteam.findetect.core.designsystem.component.FinCalendar
 import com.ghostteam.findetect.core.designsystem.component.FinDatePickerDialog
+import com.ghostteam.findetect.core.designsystem.component.FinMonthCalendar
 import com.ghostteam.findetect.core.designsystem.component.FinSelectField
 import com.ghostteam.findetect.core.designsystem.theme.FinDetectTheme
 import com.ghostteam.findetect.core.designsystem.theme.FinSpacing
@@ -36,6 +37,59 @@ internal fun Period.monthRangeLabel(locale: Locale): String {
     val first = start.formatMonth(locale)
     return if (start.year == end.year && start.month == end.month) first
     else stringResource(R.string.transactions_period_range, first, end.formatMonth(locale))
+}
+
+/** Whole calendar months only: the period of the expense and income tabs is a range of months. */
+@Composable
+fun MonthRangePeriodSheet(selection: FinancePeriodSelection, onApply: () -> Unit = selection::apply) {
+    val state by selection.state.collectAsStateWithLifecycle()
+    MonthRangePeriodSheet(
+        state,
+        onDismiss = selection::dismiss,
+        onChangeYear = { selection.showMonth(LocalDate(it, 1, 1)) },
+        onSelectMonth = selection::selectRangeMonth,
+        onApply = onApply,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MonthRangePeriodSheet(
+    state: FinancePeriodState,
+    onDismiss: () -> Unit,
+    onChangeYear: (Int) -> Unit,
+    onSelectMonth: (LocalDate) -> Unit,
+    onApply: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    val type = FinTheme.typography
+    val locale = LocalConfiguration.current.locales[0]
+    FinBottomSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(FinSpacing.m),
+        ) {
+            Text(stringResource(R.string.ui_choose_period), style = type.sheetTitle, color = colors.navy)
+            val start = state.draftStart
+            val end = state.draftEnd
+            if (start != null && end != null && start <= end) {
+                Text(Period(start, end).monthRangeLabel(locale), style = type.label, color = colors.navy)
+            }
+            Text(
+                stringResource(if (state.selectingEnd) R.string.calendar_month_range_end_hint else R.string.calendar_month_range_hint),
+                style = type.caption,
+                color = colors.muted,
+            )
+            FinMonthCalendar(
+                year = state.visibleMonth.year,
+                selectedStart = state.draftStart,
+                selectedEnd = state.draftEnd,
+                onChangeYear = onChangeYear,
+                onSelect = onSelectMonth,
+            )
+            FinButton(stringResource(R.string.transactions_apply), onApply, enabled = state.valid)
+        }
+    }
 }
 
 @Composable
