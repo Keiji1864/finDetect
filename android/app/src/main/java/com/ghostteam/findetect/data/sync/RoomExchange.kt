@@ -59,13 +59,13 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         batch == null || batch.request.tables.values.any { it.isNotEmpty() }
     } }
 
-    suspend fun exchange(send: suspend (Changes) -> Changes, server: FinanceSyncApi.Paged) = serial.withLock {
-        val batch = gate.use { room.withTransaction { capture() } } ?: return@withLock
+    suspend fun exchange(send: suspend (Changes) -> Changes, server: FinanceSyncApi.Paged): Boolean = serial.withLock {
+        val batch = gate.use { room.withTransaction { capture() } } ?: return@withLock false
         val includeStarterHistory = batch.request.includeStarterHistory
         val firstPage = server.page(batch.request.revision, includeStarterHistory = includeStarterHistory)
         if (firstPage == null) {
             exchangeLegacy(batch, send)
-            return@withLock
+            return@withLock true
         }
 
         val supportsStarters = firstPage.supportsStarterAchievements
@@ -79,7 +79,7 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
         }
 
         val pullBatch = if (dirty.isEmpty()) batch else
-            gate.use { room.withTransaction { capture() } } ?: return@withLock
+            gate.use { room.withTransaction { capture() } } ?: return@withLock false
         val localEdits = pullBatch.request.tables.mapValues { (section, rows) ->
             val table = tables.first { it.name == section }
             rows.map(table::id).toSet()
@@ -97,6 +97,7 @@ internal class RoomExchange(private val room: AppDatabase, private val gate: Use
             val section = page.nextSection ?: break
             page = checkNotNull(server.page(batch.request.revision, snapshot, section, page.nextAfter, includeStarterHistory))
         }
+        true
     }
 
     private suspend fun exchangeLegacy(batch: Batch, send: suspend (Changes) -> Changes) {

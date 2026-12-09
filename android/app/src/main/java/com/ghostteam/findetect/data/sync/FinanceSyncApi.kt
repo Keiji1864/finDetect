@@ -8,7 +8,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.*
+import io.ktor.utils.io.cancel
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -50,8 +52,11 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
                 if (error.status == 404 && snapshot == null) return null
                 throw error
             }
-            if (response.status == HttpStatusCode.NotFound && snapshot == null) return null
-            check(response.status == HttpStatusCode.OK)
+            if (response.status == HttpStatusCode.NotFound && snapshot == null) {
+                response.bodyAsChannel().cancel()
+                return null
+            }
+            response.requireOk()
             return response.body<Page>().copy(supportsStarterAchievements = response.headers[STARTER_HEADER] == "1")
         }
 
@@ -60,7 +65,7 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
                 authorize()
                 syncBody(data)
             }
-            check(response.status == HttpStatusCode.OK)
+            response.requireOk()
             return response.readChanges()
         }
     }
@@ -76,7 +81,7 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
             bearerAuth(token)
             syncBody(data)
         }
-        check(response.status == HttpStatusCode.OK)
+        response.requireOk()
         return response.readChanges()
     }
 
@@ -91,6 +96,13 @@ class FinanceSyncApi @Inject constructor(private val client: HttpClient, @AuthCl
             starterHeader(data.includeStarterHistory)
             contentType(ContentType.Application.Json)
             setBody(data)
+        }
+
+        suspend fun HttpResponse.requireOk() {
+            if (status != HttpStatusCode.OK) {
+                bodyAsChannel().cancel()
+                throw ApiStatusException(status.value)
+            }
         }
 
         suspend fun HttpResponse.readChanges(): Changes =

@@ -44,9 +44,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
+
+internal enum class SyncNotice { NONE, UNAVAILABLE, RECOVERED }
 
 /** Immutable dependencies for one login. Existing ViewModels can never switch to another user's DB. */
 class UserDataScope internal constructor(
@@ -60,9 +63,23 @@ class UserDataScope internal constructor(
     calculateStreak: CalculateStreakUseCase,
     calculateAchievements: CalculateAchievementsUseCase,
 ) {
-    private val mutableSyncFailed = MutableStateFlow(false)
-    val syncFailed = mutableSyncFailed.asStateFlow()
-    internal fun syncFailed(value: Boolean) { mutableSyncFailed.value = value }
+    private val mutableSyncNotice = MutableStateFlow(SyncNotice.NONE)
+    internal val syncNotice = mutableSyncNotice.asStateFlow()
+
+    internal fun syncFailed(value: Boolean) {
+        mutableSyncNotice.update { notice ->
+            when {
+                value -> SyncNotice.UNAVAILABLE
+                notice == SyncNotice.UNAVAILABLE -> SyncNotice.RECOVERED
+                else -> notice
+            }
+        }
+    }
+
+    internal fun acknowledgeSyncRecovery() {
+        mutableSyncNotice.compareAndSet(SyncNotice.RECOVERED, SyncNotice.NONE)
+    }
+
     val xp = LocalXpRepository(database, database.xpDao(), clock, calculateStreak)
     val achievements = LocalAchievementRepository(database, database.achievementDao(), clock, calculateAchievements, xp)
     internal val history = ForecastHistory(database, clock, achievements) {

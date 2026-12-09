@@ -24,7 +24,8 @@ data class UserSessionUiState(val working: Boolean = false, val logoutPrompt: Lo
 class UserSessionViewModel @Inject constructor(private val auth: AuthRepository, private val owner: SessionIdentity,
                                                private val scope: com.ghostteam.findetect.data.session.UserDataScope) : ViewModel() {
     private val mutableState = MutableStateFlow(UserSessionUiState())
-    val syncFailed = scope.syncFailed
+    internal val syncNotice = scope.syncNotice
+    internal fun acknowledgeSyncRecovery() = scope.acknowledgeSyncRecovery()
     val state = mutableState.asStateFlow()
     private fun current() = (auth.state.value as? SessionState.Active)?.identity == owner
 

@@ -3,6 +3,7 @@ package com.ghostteam.findetect.core.navigation
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
@@ -19,6 +20,7 @@ import com.ghostteam.findetect.core.designsystem.theme.FinDimens
 import com.ghostteam.findetect.core.designsystem.component.FinAlertDialog
 import com.ghostteam.findetect.core.designsystem.component.FinSnackbarHost
 import com.ghostteam.findetect.R
+import com.ghostteam.findetect.data.session.SyncNotice
 import com.ghostteam.findetect.domain.model.SessionState
 import com.ghostteam.findetect.domain.model.OnboardingStep
 import com.ghostteam.findetect.feature.session.LogoutPrompt
@@ -87,11 +89,19 @@ internal fun AppNavHost(
         editTransactionViewModel.state.collectAsStateWithLifecycle().value.transactionId
     } else null
     val transactionSnackbar = remember { SnackbarHostState() }
-    val syncFailed by sessionModel.syncFailed.collectAsStateWithLifecycle()
-    val syncMessage = stringResource(R.string.sync_temporarily_unavailable)
+    val syncNotice by sessionModel.syncNotice.collectAsStateWithLifecycle()
+    val syncUnavailable = stringResource(R.string.sync_temporarily_unavailable)
+    val syncRecovered = stringResource(R.string.sync_connection_restored)
 
-    LaunchedEffect(syncFailed) {
-        if (syncFailed) transactionSnackbar.showSnackbar(syncMessage, withDismissAction = true)
+    LaunchedEffect(syncNotice) {
+        when (syncNotice) {
+            SyncNotice.NONE -> Unit
+            SyncNotice.UNAVAILABLE -> transactionSnackbar.showSnackbar(syncUnavailable, withDismissAction = true)
+            SyncNotice.RECOVERED -> {
+                transactionSnackbar.showSnackbar(syncRecovered, withDismissAction = true, duration = SnackbarDuration.Short)
+                sessionModel.acknowledgeSyncRecovery()
+            }
+        }
     }
 
     val financePeriodViewModel: FinancePeriodViewModel = hiltViewModel()

@@ -1,8 +1,11 @@
 package com.ghostteam.findetect.data.auth
 
+import com.ghostteam.findetect.core.network.ApiStatusException
 import com.ghostteam.findetect.data.remote.dto.AuthResponseDto
 import com.ghostteam.findetect.data.remote.dto.TokenPairDto
 import com.ghostteam.findetect.data.session.DevicePreferences
+import com.ghostteam.findetect.data.session.SyncNotice
+import com.ghostteam.findetect.data.session.UserDataScope
 import com.ghostteam.findetect.data.session.UserDataScopes
 import com.ghostteam.findetect.data.session.canonicalUserId
 import com.ghostteam.findetect.data.remote.ProfileApi
@@ -178,15 +181,19 @@ class SessionManager @Inject constructor(
         val previousStep = users.onboarding(user.id, registration)
         val scope = users.open(identity)
         val remote = !com.ghostteam.findetect.BuildConfig.USE_MOCK_API
-        if (remote) {
-            try {
-                val api = finance.get()
-                val token = checkNotNull(saved.accessToken)
-                scope.exchange.exchange({ api.initial(it, token) }, api.initialPaged(token))
-            } catch (error: CancellationException) {
+        val canActivate = try {
+            !remote || syncOnActivationLocked(scope, saved)
+        } catch (error: Exception) {
+            if (error is CancellationException || (error is AuthException && error.reason == AuthFailure.STORAGE)) {
                 users.dispose(scope)
                 throw error
-            } catch (_: Exception) { scope.syncFailed(true) }
+            }
+            scope.syncFailed(true)
+            true // Keep the cached session usable when startup sync fails temporarily.
+        }
+        if (!canActivate) {
+            users.dispose(scope)
+            return
         }
         try { scope.snapshotAchievements() } catch (error: Exception) {
             users.dispose(scope)
@@ -207,17 +214,51 @@ class SessionManager @Inject constructor(
         if (remote) financeJob = jobs.launch {
             while (isCurrent(identity)) {
                 try {
-                    scope.exchange.awaitChange()
-                    delay(350)
+                    if (scope.syncNotice.value == SyncNotice.UNAVAILABLE) {
+                        delay(15_000)
+                    } else {
+                        scope.exchange.awaitChange()
+                        delay(350)
+                    }
                     if (!isCurrent(identity)) break
                     val api = finance.get()
-                    scope.exchange.exchange({ api.exchange(it, identity) }, api.paged(identity))
-                    scope.syncFailed(false)
+                    if (scope.exchange.exchange({ api.exchange(it, identity) }, api.paged(identity))) {
+                        scope.syncFailed(false)
+                    }
                 }
                 catch (error: CancellationException) { throw error }
-                catch (_: Exception) { scope.syncFailed(true); delay(15_000) }
+                catch (_: Exception) { scope.syncFailed(true) }
             }
         }
+    }
+
+    /** Activation holds the session lock, so the protected HTTP client cannot refresh on its behalf. */
+    private suspend fun syncOnActivationLocked(scope: UserDataScope, saved: StoredSession): Boolean {
+        val financeApi = finance.get()
+        suspend fun exchange(token: String) =
+            scope.exchange.exchange({ financeApi.initial(it, token) }, financeApi.initialPaged(token))
+
+        if (checkNotNull(saved.expiresAt) > clock.now().toEpochMilliseconds()) {
+            try {
+                exchange(checkNotNull(saved.accessToken))
+                return true
+            } catch (error: ApiStatusException) {
+                if (error.status != 401) throw error
+            }
+        }
+
+        val rotated = requestTokenRotation(checkNotNull(saved.refreshToken))
+        if (rotated != null) {
+            storeRotatedTokensLocked(rotated)
+            try {
+                exchange(rotated.accessToken)
+                return true
+            } catch (error: ApiStatusException) {
+                if (error.status != 401) throw error
+            }
+        }
+        expireLocked(resetPin = false)
+        return false
     }
 
     suspend fun credentials(): AccessCredentials? = onSession { credentialsLocked() }
@@ -377,36 +418,43 @@ class SessionManager @Inject constructor(
     }
 
     private suspend fun rotateTokens(owner: SessionIdentity, refreshToken: String, revision: Long) {
-        val rotated = try { api.refresh(refreshToken) }
-        catch (error: AuthException) {
-            if (error.reason == AuthFailure.INVALID_CREDENTIALS) {
-                withContext(NonCancellable) {
-                    onSession { if (isCurrent(owner)) expireLocked(resetPin = false) }
-                }
-                return
-            }
-            throw error // Offline/429/5xx preserve credentials and local access.
-        }
+        val rotated = requestTokenRotation(refreshToken)
         // Protect the handoff to Main and the lock acquisition as well as the actual file write.
         withContext(NonCancellable) {
             onSession commit@{
                 if (!isCurrent(owner)) return@commit
-                validateTokens(rotated)
-                val next = checkNotNull(record).copy(accessToken = rotated.accessToken, refreshToken = rotated.refreshToken,
-                    expiresAt = expiry(rotated))
-                try {
-                    storage.write(next)
-                    record = next
-                    if (refreshRevision == revision) refreshRevision += 1
-                } catch (_: Exception) {
-                    // A rotated server token must never leave an old pair silently usable in memory.
-                    preventCachedRestore(owner.sessionId)
-                    refreshAttempt = null
-                    mutableState.value = SessionState.StorageError()
-                    closeUserScope()
-                    throw AuthException(AuthFailure.STORAGE)
+                if (rotated == null) {
+                    expireLocked(resetPin = false)
+                    return@commit
                 }
+                storeRotatedTokensLocked(rotated)
+                if (refreshRevision == revision) refreshRevision += 1
             }
+        }
+    }
+
+    private suspend fun requestTokenRotation(refreshToken: String): TokenPairDto? = try {
+        api.refresh(refreshToken)
+    } catch (error: AuthException) {
+        if (error.reason != AuthFailure.INVALID_CREDENTIALS) throw error
+        null
+    }
+
+    private suspend fun storeRotatedTokensLocked(rotated: TokenPairDto) {
+        validateTokens(rotated)
+        val previous = checkNotNull(record)
+        val next = previous.copy(accessToken = rotated.accessToken, refreshToken = rotated.refreshToken,
+            expiresAt = expiry(rotated))
+        try {
+            storage.write(next)
+            record = next
+        } catch (_: Exception) {
+            // A rotated server token must never leave an old pair silently usable in memory.
+            preventCachedRestore(checkNotNull(previous.sessionId))
+            refreshAttempt = null
+            mutableState.value = SessionState.StorageError()
+            closeUserScope()
+            throw AuthException(AuthFailure.STORAGE)
         }
     }
 

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sync_temporarily_unavailable">No connection. The app works offline</string>
+    <string name="sync_connection_restored">Connection to the server restored</string>
 </resources>

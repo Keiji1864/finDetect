@@ -1,3 +1,4 @@
 <resources>
     <string name="sync_temporarily_unavailable">Нет сети. Приложение работает офлайн</string>
+    <string name="sync_connection_restored">Связь с сервером восстановлена</string>
 </resources>
